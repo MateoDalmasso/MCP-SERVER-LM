@@ -28,7 +28,9 @@ server.tool(
   
   Use this tool at the start of each conversation to know who you're talking to.`,
   {
-    phone: z.string().describe("Customer's WhatsApp phone number (without +549)"),
+    phone: z
+      .string()
+      .describe("Customer's WhatsApp phone number (without +549)"),
     document: z
       .string()
       .optional()
@@ -36,7 +38,10 @@ server.tool(
   },
   async ({ phone, document }) => {
     try {
-      const result = await CustomerService.identifyCustomer({ phone, document });
+      const result = await CustomerService.identifyCustomer({
+        phone,
+        document,
+      });
 
       if (result.found && result.customer) {
         const c = result.customer;
@@ -62,7 +67,9 @@ server.tool(
                     bill_type: c.bill_type,
                     tax_condition: c.condition,
                   },
-                  suggested_message: `Hi ${c.name || c.business_name}! How can I help you today?`,
+                  suggested_message: `Hi ${
+                    c.name || c.business_name
+                  }! How can I help you today?`,
                 },
                 null,
                 2
@@ -83,7 +90,9 @@ server.tool(
                   suggested_message: document
                     ? "I couldn't find your registration. To assist you, I need you to register as a customer. Would you like me to help you with registration?"
                     : "I couldn't find your registered number. Could you provide your DNI or CUIT so I can look you up?",
-                  next_action: document ? "create_customer" : "request_document",
+                  next_action: document
+                    ? "create_customer"
+                    : "request_document",
                 },
                 null,
                 2
@@ -225,7 +234,8 @@ server.tool(
             text: JSON.stringify(
               {
                 success: true,
-                message: "Customer created successfully! You can now place orders.",
+                message:
+                  "Customer created successfully! You can now place orders.",
                 customer: {
                   id: customer.id,
                   business_name: customer.business_name,
@@ -392,7 +402,9 @@ server.tool(
         })
       )
       .describe("List of order items"),
-    delivery_type: z.enum(["Retiro", "Envío"]).describe("Delivery type: Pickup or Shipping"),
+    delivery_type: z
+      .enum(["Retiro", "Envío"])
+      .describe("Delivery type: Pickup or Shipping"),
     notes: z.string().optional().describe("Additional customer notes"),
   },
   async ({ customer_id, user_id, items, delivery_type, notes }) => {
@@ -487,7 +499,9 @@ server.tool(
         };
       }
 
-      const formattedOrders = orders.map((o) => OrderService.formatOrderStatus(o));
+      const formattedOrders = orders.map((o) =>
+        OrderService.formatOrderStatus(o)
+      );
 
       return {
         content: [
@@ -580,7 +594,8 @@ server.tool(
               text: JSON.stringify({
                 found: false,
                 message: "No information found about that query in the FAQs",
-                suggestion: "You can rephrase the question or consult with an advisor",
+                suggestion:
+                  "You can rephrase the question or consult with an advisor",
               }),
             },
           ],

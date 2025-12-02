@@ -117,19 +117,29 @@ export const CustomerService = {
    * Search customers by pattern
    */
   async searchCustomers(pattern: string): Promise<Customer[]> {
-    const data = await graphqlClient.query<CustomersResponse>(SEARCH_CUSTOMERS, {
-      pattern,
-    });
-    return data.customers?.data?.map(extractCustomerData).filter(Boolean) as Customer[] || [];
+    const data = await graphqlClient.query<CustomersResponse>(
+      SEARCH_CUSTOMERS,
+      {
+        pattern,
+      }
+    );
+    return (
+      (data.customers?.data
+        ?.map(extractCustomerData)
+        .filter(Boolean) as Customer[]) || []
+    );
   },
 
   /**
    * Get a customer by ID
    */
   async getCustomerById(id: string): Promise<Customer | null> {
-    const data = await graphqlClient.query<CustomerResponse>(GET_CUSTOMER_BY_ID, {
-      id,
-    });
+    const data = await graphqlClient.query<CustomerResponse>(
+      GET_CUSTOMER_BY_ID,
+      {
+        id,
+      }
+    );
     return extractCustomerData(data.customer?.data ?? null);
   },
 

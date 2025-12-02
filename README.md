@@ -1,88 +1,88 @@
-# Little Manny - MCP Server para WhatsApp
+# Little Manny - MCP Server for WhatsApp
 
-Servidor MCP (Model Context Protocol) para integrar un bot de WhatsApp con el sistema de Little Manny.
+MCP (Model Context Protocol) server to integrate a WhatsApp bot with the Little Manny system.
 
-## Flujo de Identificación de Cliente
+## Customer Identification Flow
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│                     FLUJO DE IDENTIFICACIÓN                      │
+│                     IDENTIFICATION FLOW                          │
 ├─────────────────────────────────────────────────────────────────┤
 │                                                                  │
-│  1. Cliente escribe por WhatsApp                                │
+│  1. Customer writes via WhatsApp                                │
 │              ↓                                                   │
-│  2. Usar "identificar_cliente_whatsapp" con el teléfono         │
+│  2. Use "identify_whatsapp_customer" with the phone number      │
 │              ↓                                                   │
-│     ¿Encontrado por teléfono?                                   │
-│         ├── SÍ → Cliente identificado ✓ → Atender consulta      │
-│         └── NO → Pedir DNI/CUIT al cliente                      │
+│     Found by phone?                                             │
+│         ├── YES → Customer identified ✓ → Handle request        │
+│         └── NO → Ask customer for DNI/CUIT                      │
 │                          ↓                                       │
-│  3. Buscar nuevamente con el documento                          │
+│  3. Search again with the document                              │
 │              ↓                                                   │
-│     ¿Encontrado por documento?                                  │
-│         ├── SÍ → Cliente identificado ✓ → Atender consulta      │
-│         └── NO → Ofrecer registrarlo como nuevo cliente         │
+│     Found by document?                                          │
+│         ├── YES → Customer identified ✓ → Handle request        │
+│         └── NO → Offer to register as new customer              │
 │                          ↓                                       │
-│  4. Usar "crear_cliente" para registrarlo                       │
+│  4. Use "create_customer" to register                           │
 │              ↓                                                   │
-│     Cliente registrado ✓ → Ya puede hacer pedidos               │
+│     Customer registered ✓ → Can now place orders                │
 │                                                                  │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
-## Funcionalidades
+## Features
 
-### 🔐 Identificación (Herramienta Principal)
+### 🔐 Identification (Main Tool)
 
-- **identificar_cliente_whatsapp**: Identifica al cliente primero por teléfono, luego por DNI/CUIT
+- **identify_whatsapp_customer**: Identifies customer first by phone, then by DNI/CUIT
 
-### 🛒 Gestión de Pedidos
+### 🛒 Order Management
 
-- **buscar_productos**: Busca productos por nombre, código o categoría
-- **consultar_stock**: Consulta disponibilidad de stock por producto/color/talle
-- **crear_pedido**: Crea un nuevo pedido completo
-- **consultar_estado_pedido**: Consulta el estado de un pedido existente
+- **search_products**: Search products by name, code or category
+- **check_stock**: Check stock availability by product/color/size
+- **create_order**: Create a new complete order
+- **check_order_status**: Check the status of an existing order
 
-### 👥 Gestión de Clientes
+### 👥 Customer Management
 
-- **buscar_cliente**: Busca clientes por teléfono, email o CUIT
-- **crear_cliente**: Da de alta un nuevo cliente mayorista
+- **find_customer**: Search customers by phone, email or CUIT
+- **create_customer**: Register a new wholesale customer
 
-### ❓ Preguntas Frecuentes
+### ❓ Frequently Asked Questions
 
-- **obtener_faqs**: Obtiene todas las FAQs del sistema
-- **buscar_faq**: Busca respuestas relevantes por palabras clave
+- **get_faqs**: Get all FAQs from the system
+- **search_faq**: Search for relevant answers by keywords
 
-## Instalación
+## Installation
 
 ```bash
 cd mcp
 npm install
 ```
 
-## Configuración
+## Configuration
 
-1. Copia el archivo de ejemplo de variables de entorno:
+1. Copy the environment variables example file:
 
 ```bash
 cp .env.example .env
 ```
 
-2. Edita `.env` con los datos de conexión a Strapi:
+2. Edit `.env` with Strapi connection data:
 
 ```env
-# URL del servidor Strapi (con el endpoint de GraphQL)
+# Strapi server URL (with GraphQL endpoint)
 STRAPI_URL=http://localhost:1337/graphql
 
-# Token de API de Strapi (crear desde Admin > Settings > API Tokens)
-STRAPI_TOKEN=tu_token_de_api
+# Strapi API Token (create from Admin > Settings > API Tokens)
+STRAPI_TOKEN=your_api_token
 ```
 
-### Crear un API Token en Strapi
+### Creating an API Token in Strapi
 
-1. Ve al panel de administración de Strapi
-2. Configuración > API Tokens
-3. Crear nuevo token con permisos:
+1. Go to Strapi admin panel
+2. Settings > API Tokens
+3. Create new token with permissions:
    - `customer`: find, findOne, create
    - `product`: find, findOne
    - `quantity-product`: find
@@ -92,150 +92,204 @@ STRAPI_TOKEN=tu_token_de_api
    - `color`: find
    - `size`: find
 
-## Uso
+## Usage
 
-### Ejecutar el servidor
+### Build (TypeScript to JavaScript)
+
+```bash
+npm run build
+```
+
+### Run the server
 
 ```bash
 npm start
 ```
 
-### Modo desarrollo (con hot reload)
+### Development mode (with hot reload)
 
 ```bash
 npm run dev
 ```
 
-## Configuración en Claude Desktop
+## Claude Desktop Configuration
 
-Agrega esta configuración en tu archivo `claude_desktop_config.json`:
+Add this configuration to your `claude_desktop_config.json` file:
 
 ```json
 {
   "mcpServers": {
     "littlemanny": {
       "command": "node",
-      "args": ["C:/Users/Cbardy/Proyectos/LM/back-end/mcp/src/index.js"],
+      "args": ["C:/Users/Cbardy/Proyectos/LM/back-end/mcp/dist/index.js"],
       "env": {
         "STRAPI_URL": "http://localhost:1337/graphql",
-        "STRAPI_TOKEN": "tu_token_de_api_aqui"
+        "STRAPI_TOKEN": "your_api_token_here"
       }
     }
   }
 }
 ```
 
-## Flujo de Uso para WhatsApp
+> **Note**: The server now uses TypeScript. Make sure to run `npm run build` first and point to the `dist/index.js` file.
 
-### 1. Identificar al cliente (SIEMPRE PRIMERO)
+## WhatsApp Usage Flow
+
+### 1. Identify the customer (ALWAYS FIRST)
 
 ```
-Usuario escribe: "Hola, quiero hacer un pedido"
+User writes: "Hello, I want to place an order"
 
 Bot:
-1. Usa `identificar_cliente_whatsapp` con el teléfono del mensaje
-   - Si está registrado → Lo saluda por nombre y atiende
-   - Si NO está registrado → Le pide DNI/CUIT
-2. Vuelve a usar `identificar_cliente_whatsapp` con el documento
-   - Si está registrado → Lo saluda y atiende
-   - Si NO está → Usa `crear_cliente` para registrarlo
+1. Uses `identify_whatsapp_customer` with the message phone number
+   - If registered → Greets by name and assists
+   - If NOT registered → Asks for DNI/CUIT
+2. Uses `identify_whatsapp_customer` again with the document
+   - If registered → Greets and assists
+   - If NOT found → Uses `create_customer` to register them
 ```
 
-### 2. Cliente nuevo quiere hacer un pedido
+### 2. New customer wants to place an order
 
 ```
-Usuario: "Quiero ver remeras"
+User: "I want to see t-shirts"
 
 Bot:
-1. Ya tiene al cliente identificado del paso anterior
-2. Usa `buscar_productos` para mostrar opciones
-3. Usa `consultar_stock` para verificar disponibilidad
-4. Usa `crear_pedido` para registrar el pedido
+1. Customer already identified from previous step
+2. Uses `search_products` to show options
+3. Uses `check_stock` to verify availability
+4. Uses `create_order` to register the order
 ```
 
-### 3. Cliente consulta estado de pedido
+### 3. Customer checks order status
 
 ```
-Usuario: "¿Cómo va mi pedido?"
+User: "How is my order?"
 
 Bot:
-1. Ya tiene al cliente identificado
-2. Usa `consultar_estado_pedido` con el telefono_cliente
-3. Responde con el estado actual
+1. Customer already identified
+2. Uses `check_order_status` with customer_phone
+3. Responds with current status
 ```
 
-### 4. Cliente tiene una pregunta
+### 4. Customer has a question
 
 ```
-Usuario: "¿Hacen envíos al interior?"
+User: "Do you ship to other provinces?"
 
 Bot:
-1. Usa `buscar_faq` con las palabras clave
-2. Responde con la información de las FAQs relevantes
+1. Uses `search_faq` with keywords
+2. Responds with information from relevant FAQs
 ```
 
-## Estructura de Datos
+## Data Structures
 
-### Cliente (Customer)
+### Customer
 
 ```json
 {
   "id": 1,
-  "nombre": "Juan Pérez",
-  "razon_social": "Comercio ABC",
+  "name": "Juan Pérez",
+  "business_name": "Comercio ABC",
   "cuit": "20123456789",
-  "telefono": "1155667788",
+  "phone": "1155667788",
   "email": "juan@comercioabc.com",
-  "provincia": "Buenos Aires",
-  "localidad": "CABA",
-  "direccion": "Av. Corrientes 1234",
-  "transporte": "OCA",
-  "tipo_factura": "A",
-  "condicion_fiscal": "Responsable inscripto"
+  "province": "Buenos Aires",
+  "city": "CABA",
+  "address": "Av. Corrientes 1234",
+  "transport": "OCA",
+  "bill_type": "A",
+  "fiscal_condition": "Responsable inscripto"
 }
 ```
 
-### Producto
+### Product
 
 ```json
 {
   "id": 1,
-  "codigo": "12345",
-  "nombre": "Remera Niño Estampada",
-  "precio": 5000,
-  "descuento": 10,
-  "tipo_descuento": "porcentaje",
-  "disponible": true,
-  "talles": ["2", "4", "6", "8"],
-  "colores": ["Blanco", "Negro", "Rojo"]
+  "code": "12345",
+  "title": "Boys Printed T-Shirt",
+  "price": 5000,
+  "discount": 10,
+  "discount_type": "percentage",
+  "available": true,
+  "sizes": ["2", "4", "6", "8"],
+  "colors": ["White", "Black", "Red"]
 }
 ```
 
-### Pedido
+### Order
 
 ```json
 {
   "id": 100,
   "uuid": "abc-123-def",
-  "fecha": "2024-01-15",
-  "precio": 25000,
-  "pagado": 10000,
-  "saldo": 15000,
-  "tipo_entrega": "Envío",
-  "estados": {
-    "preparado": true,
-    "armado": false,
-    "controlado": false,
-    "finalizado": false
+  "date": "2024-01-15",
+  "price": 25000,
+  "paid": 10000,
+  "balance": 15000,
+  "delivery_type": "Shipping",
+  "status": {
+    "prepared": true,
+    "assembly": false,
+    "controlled": false,
+    "finalized": false
   },
   "tracking": "OCA-12345678",
   "items": [...]
 }
 ```
 
-## Consideraciones
+## Type System
 
-- Los precios se calculan automáticamente considerando descuentos vigentes
-- El stock se actualiza en tiempo real al crear un pedido
-- Los pedidos se crean con type_order = "WhatsApp"
-- Los clientes nuevos se crean sin usuario de acceso al sistema (solo datos de contacto)
+The MCP server includes comprehensive TypeScript types aligned with the frontend:
+
+### Customer Types
+- `CustomerBillType`: "A" | "B" (invoice types)
+- `CustomerCondition`: Fiscal conditions (IVA categories)
+- `CustomerWhereToPickUp`: Pickup location options
+- `CustomerValueToDeclare`: Declaration value options
+
+### Product Types
+- `ProductDiscountType`: "porcentaje" | "precio" (percentage or fixed price)
+- `ProductLine`: Product line keys (remeras, buzos, camperas, etc.)
+
+### Order Types
+- `OrderType`: Order origin (Showroom, WhatsApp, Instagram, TikTok, MercadoLibre, Tienda)
+- `DeliveryType`: "Retiro" | "Envío" (pickup or shipping)
+- `OrderPayType`: Payment methods (Efectivo, Transferencia, Cheque, MercadoPago, Otro)
+
+## Considerations
+
+- Prices are automatically calculated considering active discounts
+- Stock is updated in real-time when creating an order
+- Orders are created with type_order = "WhatsApp"
+- New customers are created without system access user (contact data only)
+- **Requires Node.js 18+** for TypeScript and modern ECMAScript features
+
+## Project Structure
+
+```
+mcp/
+├── src/
+│   ├── index.ts           # Main server entry point
+│   ├── types/
+│   │   └── index.ts       # TypeScript type definitions
+│   ├── graphql/
+│   │   ├── client.ts      # GraphQL client configuration
+│   │   └── queries/
+│   │       ├── customers.ts
+│   │       ├── products.ts
+│   │       ├── orders.ts
+│   │       └── faqs.ts
+│   └── services/
+│       ├── customer.service.ts
+│       ├── product.service.ts
+│       ├── order.service.ts
+│       └── faq.service.ts
+├── dist/                   # Compiled JavaScript output
+├── package.json
+├── tsconfig.json
+└── .env.example
+```

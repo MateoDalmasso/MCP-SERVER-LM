@@ -8,14 +8,13 @@ import {
   GET_ORDERS_BY_USER_ID,
   UPDATE_QUANTITY_PRODUCT,
 } from "../graphql/queries/orders.js";
-import { ProductService } from "./product.service.js";
 import type {
   FormattedOrderStatus,
   Order,
   OrderCreateInput,
-  OrderDetail,
   StrapiEntity,
 } from "../types/index.js";
+import { ProductService } from "./product.service.js";
 
 interface OrderAttributes {
   uuid: string;
@@ -116,7 +115,9 @@ interface UpdateQuantityProductResponse {
 /**
  * Extract order data from Strapi GraphQL response format
  */
-function extractOrderData(data: StrapiEntity<OrderAttributes> | null): Order | null {
+function extractOrderData(
+  data: StrapiEntity<OrderAttributes> | null
+): Order | null {
   if (!data) return null;
 
   const attrs = data.attributes;
@@ -159,12 +160,16 @@ function extractOrderData(data: StrapiEntity<OrderAttributes> | null): Order | n
       ? {
           user_id: attrs.users_permissions_user_customer.data.id,
           name: attrs.users_permissions_user_customer.data.attributes.name,
-          lastname: attrs.users_permissions_user_customer.data.attributes.lastname,
+          lastname:
+            attrs.users_permissions_user_customer.data.attributes.lastname,
           email: attrs.users_permissions_user_customer.data.attributes.email,
-          customer_data: attrs.users_permissions_user_customer.data.attributes.customer?.data
+          customer_data: attrs.users_permissions_user_customer.data.attributes
+            .customer?.data
             ? {
-                id: attrs.users_permissions_user_customer.data.attributes.customer.data.id,
-                ...attrs.users_permissions_user_customer.data.attributes.customer.data.attributes,
+                id: attrs.users_permissions_user_customer.data.attributes
+                  .customer.data.id,
+                ...attrs.users_permissions_user_customer.data.attributes
+                  .customer.data.attributes,
               }
             : undefined,
         }
@@ -244,7 +249,8 @@ export const OrderService = {
         );
       }
 
-      const availableStock = stockItem.quantity_showroom + stockItem.quantity_store_1;
+      const availableStock =
+        stockItem.quantity_showroom + stockItem.quantity_store_1;
       if (availableStock < item.quantity) {
         throw new Error(
           `Insufficient stock for ${product.title}. Available: ${availableStock}, Requested: ${item.quantity}`
@@ -306,13 +312,16 @@ export const OrderService = {
     // Create order details and update stock
     for (const item of validatedItems) {
       // Create detail
-      await graphqlClient.mutate<CreateDetailOrderResponse>(CREATE_DETAIL_ORDER, {
-        quantity: item.quantity,
-        order: orderId,
-        product: item.product_id,
-        color: item.color_id,
-        size: item.size_id,
-      });
+      await graphqlClient.mutate<CreateDetailOrderResponse>(
+        CREATE_DETAIL_ORDER,
+        {
+          quantity: item.quantity,
+          order: orderId,
+          product: item.product_id,
+          color: item.color_id,
+          size: item.size_id,
+        }
+      );
 
       // Update stock
       let remainingQty = item.quantity;
@@ -327,11 +336,14 @@ export const OrderService = {
         newStore = Math.max(0, newStore - remainingQty);
       }
 
-      await graphqlClient.mutate<UpdateQuantityProductResponse>(UPDATE_QUANTITY_PRODUCT, {
-        id: item.stockItem.id,
-        quantityShowroom: newShowroom,
-        quantityStore1: newStore,
-      });
+      await graphqlClient.mutate<UpdateQuantityProductResponse>(
+        UPDATE_QUANTITY_PRODUCT,
+        {
+          id: item.stockItem.id,
+          quantityShowroom: newShowroom,
+          quantityStore1: newStore,
+        }
+      );
     }
 
     return {
@@ -355,9 +367,12 @@ export const OrderService = {
       });
       return extractOrderData(data.order?.data ?? null);
     } else if (orderUuid) {
-      const data = await graphqlClient.query<OrdersResponse>(GET_ORDER_BY_UUID, {
-        uuid: orderUuid,
-      });
+      const data = await graphqlClient.query<OrdersResponse>(
+        GET_ORDER_BY_UUID,
+        {
+          uuid: orderUuid,
+        }
+      );
       const orders = data.orders?.data || [];
       if (orders.length === 0) {
         throw new Error("Order not found");
@@ -373,12 +388,16 @@ export const OrderService = {
    */
   async getOrdersByPhone(phone: string): Promise<Order[]> {
     const cleanPhone = phone.replace(/\D/g, "");
-    const data = await graphqlClient.query<OrdersResponse>(GET_ORDERS_BY_CUSTOMER_PHONE, {
-      phone: cleanPhone,
-    });
+    const data = await graphqlClient.query<OrdersResponse>(
+      GET_ORDERS_BY_CUSTOMER_PHONE,
+      {
+        phone: cleanPhone,
+      }
+    );
 
     return (
-      data.orders?.data?.map(extractOrderData).filter(Boolean) as Order[] || []
+      (data.orders?.data?.map(extractOrderData).filter(Boolean) as Order[]) ||
+      []
     );
   },
 
@@ -390,14 +409,18 @@ export const OrderService = {
     page = 1,
     pageSize = 10
   ): Promise<Order[]> {
-    const data = await graphqlClient.query<OrdersResponse>(GET_ORDERS_BY_USER_ID, {
-      userId: userId.toString(),
-      page,
-      pageSize,
-    });
+    const data = await graphqlClient.query<OrdersResponse>(
+      GET_ORDERS_BY_USER_ID,
+      {
+        userId: userId.toString(),
+        page,
+        pageSize,
+      }
+    );
 
     return (
-      data.orders?.data?.map(extractOrderData).filter(Boolean) as Order[] || []
+      (data.orders?.data?.map(extractOrderData).filter(Boolean) as Order[]) ||
+      []
     );
   },
 
@@ -410,7 +433,8 @@ export const OrderService = {
     if (order.finalized) {
       status = "Delivered";
     } else if (order.assembly) {
-      status = order.type_delivery === "Envío" ? "Ready to ship" : "Ready for pickup";
+      status =
+        order.type_delivery === "Envío" ? "Ready to ship" : "Ready for pickup";
     } else if (order.prepared) {
       status = "In preparation";
     }

@@ -1,10 +1,28 @@
-// Customer types
+// ==============================================
+// Customer Types (aligned with frontend types)
+// ==============================================
+
+/** Customer invoice types */
+export type CustomerBillType = "A" | "B";
+
+/** Customer tax conditions */
+export type CustomerCondition =
+  | "Responsable inscripto"
+  | "Monotributista"
+  | "Consumidor final";
+
+/** Where customer picks up orders */
+export type CustomerWhereToPickUp = "Sucursal" | "Domicilio";
+
+/** Value to declare for shipping */
+export type CustomerValueToDeclare = "Minimo" | "Mitad" | "Total" | "Otro";
+
 export interface Customer {
   id: string;
   name?: string;
   cuit: number;
   business_name: string;
-  bill_type: "A" | "B";
+  bill_type: CustomerBillType;
   province: string;
   location: string;
   address?: string;
@@ -12,9 +30,9 @@ export interface Customer {
   phone: number;
   email: string;
   avatar?: number;
-  condition?: "Responsable inscripto" | "Monotributista" | "Consumidor final";
-  where_to_pick_up?: string;
-  value_to_declare?: string;
+  condition?: CustomerCondition;
+  where_to_pick_up?: CustomerWhereToPickUp;
+  value_to_declare?: CustomerValueToDeclare;
   price_to_declare?: number;
 }
 
@@ -28,10 +46,10 @@ export interface CustomerCreateInput {
   location: string;
   address?: string;
   transport?: string;
-  bill_type: "A" | "B";
-  condition?: "Responsable inscripto" | "Monotributista" | "Consumidor final";
-  where_to_pick_up?: string;
-  value_to_declare?: string;
+  bill_type: CustomerBillType;
+  condition?: CustomerCondition;
+  where_to_pick_up?: CustomerWhereToPickUp;
+  value_to_declare?: CustomerValueToDeclare;
   price_to_declare?: number;
 }
 
@@ -47,7 +65,43 @@ export interface IdentifyCustomerResult {
   customer: Customer | null;
 }
 
-// Product types
+// ==============================================
+// Product Types (aligned with frontend types)
+// ==============================================
+
+/** Product discount type */
+export type ProductDiscountType = "porcentaje" | "precio";
+
+/** Product line for size charts */
+export type ProductLine =
+  | "Linea New Born"
+  | "Linea Babies"
+  | "Linea Kids"
+  | "Linea Teens";
+
+export interface ProductColor {
+  id: string;
+  name: string;
+  class?: string;
+  border?: string;
+}
+
+export interface ProductSize {
+  id: string;
+  name: string;
+}
+
+export interface ProductCategory {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+export interface ProductImage {
+  id: string;
+  url: string;
+}
+
 export interface Product {
   id: string;
   title: string;
@@ -56,7 +110,7 @@ export interface Product {
   price: number;
   details?: string;
   discount?: number;
-  discount_type?: "porcentaje" | "precio";
+  discount_type?: ProductDiscountType;
   start_discount?: string;
   end_discount?: string;
   active: boolean;
@@ -65,11 +119,11 @@ export interface Product {
   discontinuous?: boolean;
   deleted?: boolean;
   updatedAt?: string;
-  images?: Array<{ id: string; url: string }>;
-  categories?: Array<{ id: string; name: string; slug: string }>;
+  images?: ProductImage[];
+  categories?: ProductCategory[];
   line?: { id: string; name: string; slug: string } | null;
-  sizes?: Array<{ id: string; name: string }>;
-  colors?: Array<{ id: string; name: string; class?: string }>;
+  sizes?: ProductSize[];
+  colors?: ProductColor[];
 }
 
 export interface ProductSearchParams {
@@ -78,6 +132,9 @@ export interface ProductSearchParams {
   category?: string;
   limit?: number;
 }
+
+/** Stock quantity per location */
+export type StockPlace = "quantity_showroom" | "quantity_store_1";
 
 export interface StockItem {
   id: string;
@@ -100,7 +157,30 @@ export interface Size {
   name: string;
 }
 
-// Order types
+// ==============================================
+// Order Types (aligned with frontend types)
+// ==============================================
+
+/** Order origin/channel */
+export type OrderType =
+  | "Showroom"
+  | "WhatsApp"
+  | "Instagram"
+  | "TikTok"
+  | "MercadoLibre"
+  | "Tienda";
+
+/** Delivery type */
+export type DeliveryType = "Retiro" | "Envío";
+
+/** Payment type */
+export type OrderPayType =
+  | "Efectivo"
+  | "Transferencia"
+  | "Cheque"
+  | "MercadoPago"
+  | "Otro";
+
 export interface OrderItem {
   product_id: number;
   color_id: number;
@@ -112,9 +192,9 @@ export interface OrderCreateInput {
   customerId?: number;
   userId?: number;
   items: OrderItem[];
-  deliveryType: "Retiro" | "Envío";
+  deliveryType: DeliveryType;
   notes?: string;
-  orderType?: string;
+  orderType?: OrderType | string;
 }
 
 export interface OrderDetail {
@@ -131,30 +211,46 @@ export interface OrderDetail {
   size?: string;
 }
 
+export interface OrderPlace {
+  id: string;
+  name: string;
+  key?: string;
+  address?: string;
+}
+
 export interface Order {
   id: string;
   uuid: string;
-  type_order: string;
+  type_order: OrderType | string;
   price: number;
   amount_paid: number;
   discounts?: number;
+  replacement_cost?: number;
+  transfer_cost?: number;
+  validation_of_discounts?: boolean;
+  priority?: boolean;
+  viewed?: boolean;
   prepared: boolean;
   assembly: boolean;
   finalized: boolean;
   controlled: boolean;
-  type_delivery: string;
-  type_pay?: string;
+  signed?: boolean;
+  type_delivery: DeliveryType | string;
+  type_pay?: OrderPayType;
   tracking_code?: string;
   tracking_link?: string;
   date_retire?: string;
   date_expiration?: string;
+  date_last_save?: string;
   notes_customer?: string;
   detail_sells?: string;
+  detail_assembly?: string;
+  detail_deliver?: string;
   createdAt: string;
   updatedAt?: string;
   deleted?: boolean;
-  place?: { id: string; name: string };
-  place_to_retire?: { id: string; name: string; address?: string };
+  place?: OrderPlace;
+  place_to_retire?: OrderPlace;
   customer?: {
     user_id: string;
     name: string;
@@ -187,14 +283,20 @@ export interface FormattedOrderStatus {
   }>;
 }
 
-// FAQ types
+// ==============================================
+// FAQ Types
+// ==============================================
+
 export interface FAQ {
   title: string;
   content: string;
   score?: number;
 }
 
-// GraphQL response types
+// ==============================================
+// GraphQL/Strapi Response Types
+// ==============================================
+
 export interface GraphQLResponse<T> {
   data?: T;
   errors?: Array<{ message: string }>;

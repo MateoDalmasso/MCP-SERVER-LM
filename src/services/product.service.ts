@@ -12,8 +12,8 @@ import type {
   Product,
   ProductSearchParams,
   Size,
-  StrapiEntity,
   StockItem,
+  StrapiEntity,
 } from "../types/index.js";
 
 interface ProductAttributes {
@@ -36,15 +36,21 @@ interface ProductAttributes {
   categories?: {
     data: Array<{ id: string; attributes: { name: string; slug: string } }>;
   };
-  line?: { data: { id: string; attributes: { name: string; slug: string } } | null };
+  line?: {
+    data: { id: string; attributes: { name: string; slug: string } } | null;
+  };
   sizes?: { data: Array<{ id: string; attributes: { name: string } }> };
-  colors?: { data: Array<{ id: string; attributes: { name: string; class?: string } }> };
+  colors?: {
+    data: Array<{ id: string; attributes: { name: string; class?: string } }>;
+  };
 }
 
 interface QuantityProductAttributes {
   quantity_showroom: number;
   quantity_store_1: number;
-  color?: { data: { id: string; attributes: { name: string; class?: string } } | null };
+  color?: {
+    data: { id: string; attributes: { name: string; class?: string } } | null;
+  };
   size?: { data: { id: string; attributes: { name: string } } | null };
 }
 
@@ -61,7 +67,9 @@ interface QuantityProductsResponse {
 }
 
 interface ColorsResponse {
-  colors?: { data: Array<{ id: string; attributes: { name: string; class?: string } }> };
+  colors?: {
+    data: Array<{ id: string; attributes: { name: string; class?: string } }>;
+  };
 }
 
 interface SizesResponse {
@@ -71,7 +79,9 @@ interface SizesResponse {
 /**
  * Extract product data from Strapi GraphQL response format
  */
-function extractProductData(data: StrapiEntity<ProductAttributes> | null): Product | null {
+function extractProductData(
+  data: StrapiEntity<ProductAttributes> | null
+): Product | null {
   if (!data) return null;
 
   const attrs = data.attributes;
@@ -136,11 +146,16 @@ export const ProductService = {
   }: ProductSearchParams): Promise<Product[]> {
     // If searching by exact code
     if (code) {
-      const data = await graphqlClient.query<ProductsResponse>(GET_PRODUCT_BY_CODE, {
-        code: parseInt(code),
-      });
+      const data = await graphqlClient.query<ProductsResponse>(
+        GET_PRODUCT_BY_CODE,
+        {
+          code: parseInt(code),
+        }
+      );
       return (
-        data.products?.data?.map(extractProductData).filter(Boolean) as Product[] || []
+        (data.products?.data
+          ?.map(extractProductData)
+          .filter(Boolean) as Product[]) || []
       );
     }
 
@@ -154,8 +169,15 @@ export const ProductService = {
       deleted: false,
     };
 
-    const data = await graphqlClient.query<ProductsResponse>(SEARCH_PRODUCTS, variables);
-    return data.products?.data?.map(extractProductData).filter(Boolean) as Product[] || [];
+    const data = await graphqlClient.query<ProductsResponse>(
+      SEARCH_PRODUCTS,
+      variables
+    );
+    return (
+      (data.products?.data
+        ?.map(extractProductData)
+        .filter(Boolean) as Product[]) || []
+    );
   },
 
   /**
@@ -204,9 +226,12 @@ export const ProductService = {
     colorName?: string,
     sizeName?: string
   ): Promise<StockItem[]> {
-    const data = await graphqlClient.query<QuantityProductsResponse>(GET_PRODUCT_STOCK, {
-      productId: productId.toString(),
-    });
+    const data = await graphqlClient.query<QuantityProductsResponse>(
+      GET_PRODUCT_STOCK,
+      {
+        productId: productId.toString(),
+      }
+    );
 
     let stock: StockItem[] =
       data.quantityProducts?.data?.map((qp) => ({
@@ -269,7 +294,9 @@ export const ProductService = {
    * Find a color by name
    */
   async getColorByName(name: string): Promise<Color | null> {
-    const data = await graphqlClient.query<ColorsResponse>(GET_COLOR_BY_NAME, { name });
+    const data = await graphqlClient.query<ColorsResponse>(GET_COLOR_BY_NAME, {
+      name,
+    });
     const color = data.colors?.data?.[0];
     if (!color) return null;
     return {
@@ -283,7 +310,9 @@ export const ProductService = {
    * Find a size by name
    */
   async getSizeByName(name: string): Promise<Size | null> {
-    const data = await graphqlClient.query<SizesResponse>(GET_SIZE_BY_NAME, { name });
+    const data = await graphqlClient.query<SizesResponse>(GET_SIZE_BY_NAME, {
+      name,
+    });
     const size = data.sizes?.data?.[0];
     if (!size) return null;
     return {
