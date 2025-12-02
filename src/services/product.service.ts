@@ -1,6 +1,10 @@
 import { graphqlClient } from "../graphql/client.js";
 import {
+  GET_CLOTH_BY_NAME,
+  GET_CLOTHS,
   GET_COLOR_BY_NAME,
+  GET_LINE_BY_NAME,
+  GET_LINES,
   GET_PRODUCT_BY_CODE,
   GET_PRODUCT_BY_ID,
   GET_PRODUCT_STOCK,
@@ -10,6 +14,8 @@ import {
 import type {
   Color,
   Product,
+  ProductClothEntity,
+  ProductLineEntity,
   ProductSearchParams,
   Size,
   StockItem,
@@ -39,10 +45,33 @@ interface ProductAttributes {
   line?: {
     data: { id: string; attributes: { name: string; slug: string } } | null;
   };
+  cloth?: {
+    data: { id: string; attributes: { name: string; slug: string } } | null;
+  };
   sizes?: { data: Array<{ id: string; attributes: { name: string } }> };
   colors?: {
     data: Array<{ id: string; attributes: { name: string; class?: string } }>;
   };
+}
+
+interface LineAttributes {
+  name: string;
+  slug: string;
+  active: boolean;
+}
+
+interface ClothAttributes {
+  name: string;
+  slug: string;
+  active: boolean;
+}
+
+interface LinesResponse {
+  lines?: { data: Array<StrapiEntity<LineAttributes>> };
+}
+
+interface ClothsResponse {
+  cloths?: { data: Array<StrapiEntity<ClothAttributes>> };
 }
 
 interface QuantityProductAttributes {
@@ -120,6 +149,13 @@ function extractProductData(
           slug: attrs.line.data.attributes.slug,
         }
       : null,
+    cloth: attrs.cloth?.data
+      ? {
+          id: attrs.cloth.data.id,
+          name: attrs.cloth.data.attributes.name,
+          slug: attrs.cloth.data.attributes.slug,
+        }
+      : null,
     sizes:
       attrs.sizes?.data?.map((s) => ({
         id: s.id,
@@ -136,14 +172,83 @@ function extractProductData(
 
 export const ProductService = {
   /**
-   * Search products by name, code or category
+   * Get all available product lines
+   */
+  async getLines(): Promise<ProductLineEntity[]> {
+    const data = await graphqlClient.query<LinesResponse>(GET_LINES, {});
+    return (
+      data.lines?.data?.map((l) => ({
+        id: l.id,
+        name: l.attributes.name,
+        slug: l.attributes.slug,
+        active: l.attributes.active,
+      })) || []
+    );
+  },
+
+  /**
+   * Find a line by name
+   */
+  async getLineByName(name: string): Promise<ProductLineEntity | null> {
+    const data = await graphqlClient.query<LinesResponse>(GET_LINE_BY_NAME, {
+      name,
+    });
+    const line = data.lines?.data?.[0];
+    if (!line) return null;
+    return {
+      id: line.id,
+      name: line.attributes.name,
+      slug: line.attributes.slug,
+      active: line.attributes.active,
+    };
+  },
+
+  /**
+   * Get all available cloth/fabric types
+   */
+  async getCloths(): Promise<ProductClothEntity[]> {
+    const data = await graphqlClient.query<ClothsResponse>(GET_CLOTHS, {});
+    return (
+      data.cloths?.data?.map((c) => ({
+        id: c.id,
+        name: c.attributes.name,
+        slug: c.attributes.slug,
+        active: c.attributes.active,
+      })) || []
+    );
+  },
+
+  /**
+   * Find a cloth/fabric by name
+   */
+  async getClothByName(name: string): Promise<ProductClothEntity | null> {
+    const data = await graphqlClient.query<ClothsResponse>(GET_CLOTH_BY_NAME, {
+      name,
+    });
+    const cloth = data.cloths?.data?.[0];
+    if (!cloth) return null;
+    return {
+      id: cloth.id,
+      name: cloth.attributes.name,
+      slug: cloth.attributes.slug,
+      active: cloth.attributes.active,
+    };
+  },
+
+  /**
+   * Search products by name, code, category, line or cloth
    */
   async searchProducts({
     search,
     code,
     category,
+    line,
+    cloth,
     limit = 10,
   }: ProductSearchParams): Promise<Product[]> {
+    // Ensure limit is max 10
+    const maxLimit = Math.min(limit, 10);
+
     // If searching by exact code
     if (code) {
       const data = await graphqlClient.query<ProductsResponse>(
@@ -159,15 +264,41 @@ export const ProductService = {
       );
     }
 
-    // General search
-    const variables = {
+    // Resolve line ID if provided by name
+    let lineId: string | undefined;
+    if (line) {
+      const lineEntity = await this.getLineByName(line);
+      if (lineEntity) {
+        lineId = lineEntity.id;
+      }
+    }
+
+    // Resolve cloth ID if provided by name
+    let clothId: string | undefined;
+    if (cloth) {
+      const clothEntity = await this.getClothByName(cloth);
+      if (clothEntity) {
+        clothId = clothEntity.id;
+      }
+    }
+
+    // General search with filters
+    const variables: Record<string, unknown> = {
       pattern: search || "",
-      pageSize: limit,
+      pageSize: maxLimit,
       page: 1,
       active: true,
       visible: true,
       deleted: false,
     };
+
+    // Add optional filters
+    if (lineId) {
+      variables.line = lineId;
+    }
+    if (clothId) {
+      variables.cloth = clothId;
+    }
 
     const data = await graphqlClient.query<ProductsResponse>(
       SEARCH_PRODUCTS,

@@ -122,6 +122,7 @@ export interface Product {
   images?: ProductImage[];
   categories?: ProductCategory[];
   line?: { id: string; name: string; slug: string } | null;
+  cloth?: { id: string; name: string; slug: string } | null;
   sizes?: ProductSize[];
   colors?: ProductColor[];
 }
@@ -130,7 +131,25 @@ export interface ProductSearchParams {
   search?: string;
   code?: string;
   category?: string;
+  line?: string;
+  cloth?: string;
   limit?: number;
+}
+
+/** Product line (age range) */
+export interface ProductLineEntity {
+  id: string;
+  name: string;
+  slug: string;
+  active: boolean;
+}
+
+/** Product cloth/fabric type */
+export interface ProductClothEntity {
+  id: string;
+  name: string;
+  slug: string;
+  active: boolean;
 }
 
 /** Stock quantity per location */

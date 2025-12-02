@@ -48,6 +48,15 @@ export const PRODUCT_FRAGMENT = `
             }
           }
         }
+        cloth {
+          data {
+            id
+            attributes {
+              name
+              slug
+            }
+          }
+        }
         sizes {
           data {
             id
@@ -113,15 +122,17 @@ export const SEARCH_PRODUCTS = `
     $deleted: Boolean
     $categories: [ID]
     $line: ID
+    $cloth: ID
   ) {
     products(
       filters: {
-        search_input: { contains: $pattern }
+        search_input: { containsi: $pattern }
         active: { eq: $active }
         visible: { eq: $visible }
         deleted: { eq: $deleted }
         categories: { id: { in: $categories } }
         line: { id: { eq: $line } }
+        cloth: { id: { eq: $cloth } }
       }
       sort: "updatedAt:desc"
       pagination: { pageSize: $pageSize, page: $page }
@@ -250,6 +261,99 @@ export const GET_SIZE_BY_NAME = `
         id
         attributes {
           name
+        }
+      }
+    }
+  }
+`;
+
+// ============================================
+// LINES (Product Age Ranges)
+// ============================================
+
+export const GET_LINES = `
+  query GetLines {
+    lines(
+      filters: { active: { eq: true } }
+      sort: "order:asc"
+      pagination: { limit: 100 }
+    ) {
+      data {
+        id
+        attributes {
+          name
+          slug
+          active
+        }
+      }
+    }
+  }
+`;
+
+export const GET_LINE_BY_NAME = `
+  query GetLineByName($name: String!) {
+    lines(
+      filters: { 
+        or: [
+          { name: { containsi: $name } }
+          { slug: { containsi: $name } }
+        ]
+        active: { eq: true }
+      }
+      pagination: { limit: 5 }
+    ) {
+      data {
+        id
+        attributes {
+          name
+          slug
+          active
+        }
+      }
+    }
+  }
+`;
+
+// ============================================
+// CLOTHS (Fabric Types)
+// ============================================
+
+export const GET_CLOTHS = `
+  query GetCloths {
+    cloths(
+      filters: { active: { eq: true } }
+      pagination: { limit: 100 }
+    ) {
+      data {
+        id
+        attributes {
+          name
+          slug
+          active
+        }
+      }
+    }
+  }
+`;
+
+export const GET_CLOTH_BY_NAME = `
+  query GetClothByName($name: String!) {
+    cloths(
+      filters: { 
+        or: [
+          { name: { containsi: $name } }
+          { slug: { containsi: $name } }
+        ]
+        active: { eq: true }
+      }
+      pagination: { limit: 5 }
+    ) {
+      data {
+        id
+        attributes {
+          name
+          slug
+          active
         }
       }
     }

@@ -269,7 +269,14 @@ server.tool(
 
 server.tool(
   "search_products",
-  "Searches for available products by name, code or category.",
+  `Searches for available products. Returns maximum 10 products.
+  The customer can filter by:
+  - Product line (age range): "Linea New Born", "Linea Babies", "Linea Kids", "Linea Teens"
+  - Fabric type (tela): e.g., "Jersey", "Frisa", "Interlock", etc.
+  - Name or keyword
+  - Exact product code
+  
+  Always ask the customer for at least one filter (line or fabric) to narrow down results.`,
   {
     search: z
       .string()
@@ -277,19 +284,26 @@ server.tool(
       .describe("Search term (name or part of name)"),
     code: z.string().optional().describe("Exact product code"),
     category: z.string().optional().describe("Category name"),
-    limit: z
-      .number()
+    line: z
+      .string()
       .optional()
-      .default(10)
-      .describe("Maximum number of results"),
+      .describe(
+        "Product line/age range: 'Linea New Born', 'Linea Babies', 'Linea Kids', 'Linea Teens', 'New Born', 'Babies', 'Kids', 'Teens'"
+      ),
+    cloth: z
+      .string()
+      .optional()
+      .describe("Fabric type (tela): e.g., 'Jersey', 'Frisa', 'Interlock'"),
   },
-  async ({ search, code, category, limit }) => {
+  async ({ search, code, category, line, cloth }) => {
     try {
       const products = await ProductService.searchProducts({
         search,
         code,
         category,
-        limit,
+        line,
+        cloth,
+        limit: 10,
       });
 
       return {
@@ -299,6 +313,13 @@ server.tool(
             text: JSON.stringify(
               {
                 count: products.length,
+                max_results: 10,
+                filters_applied: {
+                  search: search || null,
+                  code: code || null,
+                  line: line || null,
+                  cloth: cloth || null,
+                },
                 products: products.map((p) => ({
                   id: p.id,
                   code: p.code,
@@ -307,9 +328,15 @@ server.tool(
                   discount: p.discount,
                   discount_type: p.discount_type,
                   available: !p.sold_out,
+                  line: p.line?.name || null,
+                  cloth: p.cloth?.name || null,
                   sizes: p.sizes?.map((s) => s.name) || [],
                   colors: p.colors?.map((c) => c.name) || [],
                 })),
+                suggestion:
+                  products.length === 10
+                    ? "Showing max 10 products. Ask the customer to refine their search with more filters."
+                    : null,
               },
               null,
               2
@@ -357,6 +384,308 @@ server.tool(
                   warehouse_quantity: s.quantity_store_1,
                   total: s.quantity_showroom + s.quantity_store_1,
                 })),
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ error: (error as Error).message }),
+          },
+        ],
+        isError: true,
+      };
+    }
+  }
+);
+
+server.tool(
+  "add_product_to_cart",
+  `Prepares a product to add to the order/cart.
+  The customer provides:
+  - Product code OR product name
+  - Color name
+  - Size (specific size like "2", "4", "6" etc.) OR "curva_completa" for all sizes
+  - Quantity per size
+  
+  Returns the prepared item(s) with IDs ready to use in create_order.
+  If "curva_completa" is selected, returns one item per available size.`,
+  {
+    product_code: z.string().optional().describe("Product code (if known)"),
+    product_name: z
+      .string()
+      .optional()
+      .describe("Product name or search term (if code is not known)"),
+    color: z.string().describe("Color name (e.g., 'Blanco', 'Negro', 'Rosa')"),
+    size: z
+      .string()
+      .describe(
+        "Specific size (e.g., '2', '4', '6', 'S', 'M') OR 'curva_completa' for all available sizes"
+      ),
+    quantity: z
+      .number()
+      .describe("Quantity per size (applied to each size if curva_completa)"),
+  },
+  async ({ product_code, product_name, color, size, quantity }) => {
+    try {
+      // Find the product
+      let product = null;
+
+      if (product_code) {
+        const products = await ProductService.searchProducts({
+          code: product_code,
+          limit: 1,
+        });
+        product = products[0] || null;
+      }
+
+      if (!product && product_name) {
+        const products = await ProductService.searchProducts({
+          search: product_name,
+          limit: 5,
+        });
+        if (products.length === 1) {
+          product = products[0];
+        } else if (products.length > 1) {
+          return {
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify(
+                  {
+                    success: false,
+                    error: "multiple_products_found",
+                    message:
+                      "Multiple products found. Please ask the customer to specify the product code.",
+                    products_found: products.map((p) => ({
+                      id: p.id,
+                      code: p.code,
+                      name: p.title,
+                      sizes: p.sizes?.map((s) => s.name) || [],
+                      colors: p.colors?.map((c) => c.name) || [],
+                    })),
+                  },
+                  null,
+                  2
+                ),
+              },
+            ],
+          };
+        }
+      }
+
+      if (!product) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                success: false,
+                error: "product_not_found",
+                message: "Product not found. Ask the customer to verify the code or name.",
+              }),
+            },
+          ],
+        };
+      }
+
+      // Find the color
+      const colorEntity = await ProductService.getColorByName(color);
+      if (!colorEntity) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                success: false,
+                error: "color_not_found",
+                message: `Color "${color}" not found. Available colors for this product: ${
+                  product.colors?.map((c) => c.name).join(", ") || "none"
+                }`,
+                available_colors: product.colors?.map((c) => c.name) || [],
+              }),
+            },
+          ],
+        };
+      }
+
+      // Check if product has this color
+      const productHasColor = product.colors?.some(
+        (c) => c.name.toLowerCase() === colorEntity.name.toLowerCase()
+      );
+      if (!productHasColor) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                success: false,
+                error: "color_not_available",
+                message: `Color "${color}" is not available for this product.`,
+                available_colors: product.colors?.map((c) => c.name) || [],
+              }),
+            },
+          ],
+        };
+      }
+
+      // Handle curva_completa (all sizes)
+      const isCurvaCompleta = size.toLowerCase() === "curva_completa";
+      const items = [];
+
+      if (isCurvaCompleta) {
+        // Add item for each available size
+        const productSizes = product.sizes || [];
+        if (productSizes.length === 0) {
+          return {
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  success: false,
+                  error: "no_sizes_available",
+                  message: "This product has no sizes defined.",
+                }),
+              },
+            ],
+          };
+        }
+
+        for (const productSize of productSizes) {
+          // Check stock for this combination
+          const stock = await ProductService.getStock(
+            product.id,
+            colorEntity.name,
+            productSize.name
+          );
+          const totalStock = stock.reduce(
+            (sum, s) => sum + s.quantity_showroom + s.quantity_store_1,
+            0
+          );
+
+          items.push({
+            product_id: parseInt(product.id),
+            product_code: product.code,
+            product_name: product.title,
+            color_id: parseInt(colorEntity.id),
+            color_name: colorEntity.name,
+            size_id: parseInt(productSize.id),
+            size_name: productSize.name,
+            quantity,
+            stock_available: totalStock,
+            has_stock: totalStock >= quantity,
+          });
+        }
+      } else {
+        // Find specific size
+        const sizeEntity = await ProductService.getSizeByName(size);
+        if (!sizeEntity) {
+          return {
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  success: false,
+                  error: "size_not_found",
+                  message: `Size "${size}" not found. Available sizes for this product: ${
+                    product.sizes?.map((s) => s.name).join(", ") || "none"
+                  }`,
+                  available_sizes: product.sizes?.map((s) => s.name) || [],
+                }),
+              },
+            ],
+          };
+        }
+
+        // Check if product has this size
+        const productHasSize = product.sizes?.some(
+          (s) => s.name === sizeEntity.name
+        );
+        if (!productHasSize) {
+          return {
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  success: false,
+                  error: "size_not_available",
+                  message: `Size "${size}" is not available for this product.`,
+                  available_sizes: product.sizes?.map((s) => s.name) || [],
+                }),
+              },
+            ],
+          };
+        }
+
+        // Check stock
+        const stock = await ProductService.getStock(
+          product.id,
+          colorEntity.name,
+          sizeEntity.name
+        );
+        const totalStock = stock.reduce(
+          (sum, s) => sum + s.quantity_showroom + s.quantity_store_1,
+          0
+        );
+
+        items.push({
+          product_id: parseInt(product.id),
+          product_code: product.code,
+          product_name: product.title,
+          color_id: parseInt(colorEntity.id),
+          color_name: colorEntity.name,
+          size_id: parseInt(sizeEntity.id),
+          size_name: sizeEntity.name,
+          quantity,
+          stock_available: totalStock,
+          has_stock: totalStock >= quantity,
+        });
+      }
+
+      // Check if any items have insufficient stock
+      const itemsWithoutStock = items.filter((i) => !i.has_stock);
+      const itemsWithStock = items.filter((i) => i.has_stock);
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                success: true,
+                product: {
+                  id: product.id,
+                  code: product.code,
+                  name: product.title,
+                  unit_price: product.price,
+                  discount: product.discount,
+                  discount_type: product.discount_type,
+                },
+                is_curva_completa: isCurvaCompleta,
+                items_ready_for_order: itemsWithStock.map((i) => ({
+                  product_id: i.product_id,
+                  color_id: i.color_id,
+                  size_id: i.size_id,
+                  quantity: i.quantity,
+                })),
+                items_detail: items,
+                total_items: items.length,
+                items_with_stock: itemsWithStock.length,
+                items_without_stock: itemsWithoutStock.length,
+                stock_warning:
+                  itemsWithoutStock.length > 0
+                    ? `${itemsWithoutStock.length} size(s) have insufficient stock: ${itemsWithoutStock
+                        .map((i) => `${i.size_name} (need ${i.quantity}, have ${i.stock_available})`)
+                        .join(", ")}`
+                    : null,
+                next_step:
+                  "Use these items in create_order when the customer is ready to confirm the order.",
               },
               null,
               2
