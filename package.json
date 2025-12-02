@@ -1,0 +1,22 @@
+{
+  "name": "littlemanny-mcp-server",
+  "version": "1.0.0",
+  "description": "MCP Server para Little Manny - Integración WhatsApp via GraphQL",
+  "main": "src/index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "dotenv": "^16.3.1",
+    "uuid": "^9.0.0",
+    "zod": "^3.22.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "author": "Sinergia Consultora IT",
+  "license": "MIT"
+}
