@@ -184,9 +184,6 @@ export const ORDER_SINGLE_FRAGMENT = `
 // QUERIES
 // ============================================
 
-/**
- * Obtener pedido por UUID
- */
 export const GET_ORDER_BY_UUID = `
   query GetOrderByUuid($uuid: String!) {
     orders(filters: { uuid: { eq: $uuid } }) {
@@ -196,9 +193,6 @@ export const GET_ORDER_BY_UUID = `
   ${ORDER_FRAGMENT}
 `;
 
-/**
- * Obtener pedido por ID
- */
 export const GET_ORDER_BY_ID = `
   query GetOrderById($id: ID!) {
     order(id: $id) {
@@ -208,9 +202,6 @@ export const GET_ORDER_BY_ID = `
   ${ORDER_SINGLE_FRAGMENT}
 `;
 
-/**
- * Obtener pedidos por ID de usuario/cliente
- */
 export const GET_ORDERS_BY_USER_ID = `
   query GetOrdersByUserId($userId: ID!, $pageSize: Int!, $page: Int!) {
     orders(
@@ -228,9 +219,6 @@ export const GET_ORDERS_BY_USER_ID = `
   ${ORDER_FRAGMENT}
 `;
 
-/**
- * Obtener pedidos por teléfono del cliente
- */
 export const GET_ORDERS_BY_CUSTOMER_PHONE = `
   query GetOrdersByCustomerPhone($phone: String!) {
     orders(
@@ -254,9 +242,6 @@ export const GET_ORDERS_BY_CUSTOMER_PHONE = `
 // MUTATIONS
 // ============================================
 
-/**
- * Crear pedido
- */
 export const CREATE_ORDER = `
   mutation CreateOrder(
     $price: Float!
@@ -302,9 +287,6 @@ export const CREATE_ORDER = `
   }
 `;
 
-/**
- * Crear detalle de pedido
- */
 export const CREATE_DETAIL_ORDER = `
   mutation CreateDetailOrder(
     $quantity: Int!
@@ -329,9 +311,6 @@ export const CREATE_DETAIL_ORDER = `
   }
 `;
 
-/**
- * Actualizar stock de producto
- */
 export const UPDATE_QUANTITY_PRODUCT = `
   mutation UpdateQuantityProduct(
     $id: ID!

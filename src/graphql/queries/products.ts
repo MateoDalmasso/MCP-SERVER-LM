@@ -103,9 +103,6 @@ export const QUANTITY_PRODUCT_FRAGMENT = `
 // QUERIES
 // ============================================
 
-/**
- * Buscar productos con filtros
- */
 export const SEARCH_PRODUCTS = `
   query SearchProducts(
     $pattern: String
@@ -135,9 +132,6 @@ export const SEARCH_PRODUCTS = `
   ${PRODUCT_FRAGMENT}
 `;
 
-/**
- * Obtener producto por código
- */
 export const GET_PRODUCT_BY_CODE = `
   query GetProductByCode($code: Long!) {
     products(
@@ -150,9 +144,6 @@ export const GET_PRODUCT_BY_CODE = `
   ${PRODUCT_FRAGMENT}
 `;
 
-/**
- * Obtener producto por ID
- */
 export const GET_PRODUCT_BY_ID = `
   query GetProductById($id: ID!) {
     product(id: $id) {
@@ -193,9 +184,6 @@ export const GET_PRODUCT_BY_ID = `
   }
 `;
 
-/**
- * Obtener stock de un producto
- */
 export const GET_PRODUCT_STOCK = `
   query GetProductStock($productId: ID!) {
     quantityProducts(
@@ -208,9 +196,6 @@ export const GET_PRODUCT_STOCK = `
   ${QUANTITY_PRODUCT_FRAGMENT}
 `;
 
-/**
- * Obtener colores disponibles
- */
 export const GET_COLORS = `
   query GetColors {
     colors(pagination: { limit: 100 }) {
@@ -225,9 +210,6 @@ export const GET_COLORS = `
   }
 `;
 
-/**
- * Obtener tallas disponibles
- */
 export const GET_SIZES = `
   query GetSizes {
     sizes(pagination: { limit: 100 }) {
@@ -241,9 +223,6 @@ export const GET_SIZES = `
   }
 `;
 
-/**
- * Buscar color por nombre
- */
 export const GET_COLOR_BY_NAME = `
   query GetColorByName($name: String!) {
     colors(
@@ -261,9 +240,6 @@ export const GET_COLOR_BY_NAME = `
   }
 `;
 
-/**
- * Buscar talla por nombre
- */
 export const GET_SIZE_BY_NAME = `
   query GetSizeByName($name: String!) {
     sizes(

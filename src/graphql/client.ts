@@ -5,23 +5,28 @@ import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-// Cargar variables de entorno
+// Load environment variables
 dotenv.config({ path: join(__dirname, "../../.env") });
 
 const STRAPI_URL = process.env.STRAPI_URL || "http://localhost:1337";
 const STRAPI_TOKEN = process.env.STRAPI_TOKEN || "";
 
+interface GraphQLClientResponse<T = unknown> {
+  data?: T;
+  errors?: Array<{ message: string }>;
+}
+
 /**
- * Cliente GraphQL para Strapi
+ * GraphQL client for Strapi
  */
 export const graphqlClient = {
   /**
-   * Ejecuta una query GraphQL
-   * @param {string} query - Query GraphQL
-   * @param {object} variables - Variables de la query
-   * @returns {Promise<any>}
+   * Execute a GraphQL query
    */
-  async query(query, variables = {}) {
+  async query<T = unknown>(
+    query: string,
+    variables: Record<string, unknown> = {}
+  ): Promise<T> {
     const response = await fetch(`${STRAPI_URL}/graphql`, {
       method: "POST",
       headers: {
@@ -35,22 +40,22 @@ export const graphqlClient = {
       throw new Error(`GraphQL request failed: ${response.statusText}`);
     }
 
-    const result = await response.json();
+    const result: GraphQLClientResponse<T> = await response.json();
 
     if (result.errors) {
       throw new Error(result.errors.map((e) => e.message).join(", "));
     }
 
-    return result.data;
+    return result.data as T;
   },
 
   /**
-   * Ejecuta una mutation GraphQL
-   * @param {string} mutation - Mutation GraphQL
-   * @param {object} variables - Variables de la mutation
-   * @returns {Promise<any>}
+   * Execute a GraphQL mutation
    */
-  async mutate(mutation, variables = {}) {
-    return this.query(mutation, variables);
+  async mutate<T = unknown>(
+    mutation: string,
+    variables: Record<string, unknown> = {}
+  ): Promise<T> {
+    return this.query<T>(mutation, variables);
   },
 };

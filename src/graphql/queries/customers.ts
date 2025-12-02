@@ -56,9 +56,6 @@ export const CUSTOMER_SINGLE_FRAGMENT = `
 // QUERIES
 // ============================================
 
-/**
- * Buscar clientes por teléfono
- */
 export const SEARCH_CUSTOMERS_BY_PHONE = `
   query SearchCustomersByPhone($phone: String!) {
     customers(
@@ -71,9 +68,6 @@ export const SEARCH_CUSTOMERS_BY_PHONE = `
   ${CUSTOMER_FRAGMENT}
 `;
 
-/**
- * Buscar clientes por email
- */
 export const SEARCH_CUSTOMERS_BY_EMAIL = `
   query SearchCustomersByEmail($email: String!) {
     customers(
@@ -86,9 +80,6 @@ export const SEARCH_CUSTOMERS_BY_EMAIL = `
   ${CUSTOMER_FRAGMENT}
 `;
 
-/**
- * Buscar clientes por CUIT
- */
 export const SEARCH_CUSTOMERS_BY_CUIT = `
   query SearchCustomersByCuit($cuit: Long!) {
     customers(
@@ -101,9 +92,6 @@ export const SEARCH_CUSTOMERS_BY_CUIT = `
   ${CUSTOMER_FRAGMENT}
 `;
 
-/**
- * Buscar clientes con filtros múltiples
- */
 export const SEARCH_CUSTOMERS = `
   query SearchCustomers($pattern: String!) {
     customers(
@@ -117,9 +105,6 @@ export const SEARCH_CUSTOMERS = `
   ${CUSTOMER_FRAGMENT}
 `;
 
-/**
- * Obtener cliente por ID
- */
 export const GET_CUSTOMER_BY_ID = `
   query GetCustomerById($id: ID!) {
     customer(id: $id) {
@@ -133,9 +118,6 @@ export const GET_CUSTOMER_BY_ID = `
 // MUTATIONS
 // ============================================
 
-/**
- * Crear cliente
- */
 export const CREATE_CUSTOMER = `
   mutation CreateCustomer(
     $name: String
@@ -187,9 +169,6 @@ export const CREATE_CUSTOMER = `
   }
 `;
 
-/**
- * Actualizar cliente
- */
 export const UPDATE_CUSTOMER = `
   mutation UpdateCustomer(
     $id: ID!

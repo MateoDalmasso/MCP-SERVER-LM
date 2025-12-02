@@ -2,9 +2,6 @@
 // QUERIES
 // ============================================
 
-/**
- * Obtener todas las FAQs
- */
 export const GET_FAQS = `
   query GetFaqs {
     faq {

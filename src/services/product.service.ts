@@ -7,11 +7,71 @@ import {
   GET_SIZE_BY_NAME,
   SEARCH_PRODUCTS,
 } from "../graphql/queries/products.js";
+import type {
+  Color,
+  Product,
+  ProductSearchParams,
+  Size,
+  StrapiEntity,
+  StockItem,
+} from "../types/index.js";
+
+interface ProductAttributes {
+  title: string;
+  slug?: string;
+  code: number;
+  price: number;
+  details?: string;
+  discount?: number;
+  discount_type?: "porcentaje" | "precio";
+  start_discount?: string;
+  end_discount?: string;
+  active: boolean;
+  visible: boolean;
+  sold_out: boolean;
+  discontinuous?: boolean;
+  deleted?: boolean;
+  updatedAt?: string;
+  images?: { data: Array<{ id: string; attributes: { url: string } }> };
+  categories?: {
+    data: Array<{ id: string; attributes: { name: string; slug: string } }>;
+  };
+  line?: { data: { id: string; attributes: { name: string; slug: string } } | null };
+  sizes?: { data: Array<{ id: string; attributes: { name: string } }> };
+  colors?: { data: Array<{ id: string; attributes: { name: string; class?: string } }> };
+}
+
+interface QuantityProductAttributes {
+  quantity_showroom: number;
+  quantity_store_1: number;
+  color?: { data: { id: string; attributes: { name: string; class?: string } } | null };
+  size?: { data: { id: string; attributes: { name: string } } | null };
+}
+
+interface ProductsResponse {
+  products?: { data: Array<StrapiEntity<ProductAttributes>> };
+}
+
+interface ProductResponse {
+  product?: { data: StrapiEntity<ProductAttributes> | null };
+}
+
+interface QuantityProductsResponse {
+  quantityProducts?: { data: Array<StrapiEntity<QuantityProductAttributes>> };
+}
+
+interface ColorsResponse {
+  colors?: { data: Array<{ id: string; attributes: { name: string; class?: string } }> };
+}
+
+interface SizesResponse {
+  sizes?: { data: Array<{ id: string; attributes: { name: string } }> };
+}
 
 /**
- * Extrae los datos del producto del formato de respuesta de Strapi GraphQL
+ * Extract product data from Strapi GraphQL response format
  */
-function extractProductData(data) {
+function extractProductData(data: StrapiEntity<ProductAttributes> | null): Product | null {
   if (!data) return null;
 
   const attrs = data.attributes;
@@ -66,38 +126,44 @@ function extractProductData(data) {
 
 export const ProductService = {
   /**
-   * Busca productos por nombre, código o categoría
+   * Search products by name, code or category
    */
-  async searchProducts({ busqueda, codigo, categoria, limite = 10 }) {
-    // Si se busca por código exacto
-    if (codigo) {
-      const data = await graphqlClient.query(GET_PRODUCT_BY_CODE, {
-        code: parseInt(codigo),
+  async searchProducts({
+    search,
+    code,
+    category,
+    limit = 10,
+  }: ProductSearchParams): Promise<Product[]> {
+    // If searching by exact code
+    if (code) {
+      const data = await graphqlClient.query<ProductsResponse>(GET_PRODUCT_BY_CODE, {
+        code: parseInt(code),
       });
-      const products = data.products?.data?.map(extractProductData) || [];
-      return products;
+      return (
+        data.products?.data?.map(extractProductData).filter(Boolean) as Product[] || []
+      );
     }
 
-    // Búsqueda general
+    // General search
     const variables = {
-      pattern: busqueda || "",
-      pageSize: limite,
+      pattern: search || "",
+      pageSize: limit,
       page: 1,
       active: true,
       visible: true,
       deleted: false,
     };
 
-    const data = await graphqlClient.query(SEARCH_PRODUCTS, variables);
-    return data.products?.data?.map(extractProductData) || [];
+    const data = await graphqlClient.query<ProductsResponse>(SEARCH_PRODUCTS, variables);
+    return data.products?.data?.map(extractProductData).filter(Boolean) as Product[] || [];
   },
 
   /**
-   * Obtiene un producto por ID
+   * Get a product by ID
    */
-  async getProductById(productId) {
-    const data = await graphqlClient.query(GET_PRODUCT_BY_ID, {
-      id: productId,
+  async getProductById(productId: string | number): Promise<Product | null> {
+    const data = await graphqlClient.query<ProductResponse>(GET_PRODUCT_BY_ID, {
+      id: productId.toString(),
     });
 
     if (!data.product?.data) return null;
@@ -131,14 +197,18 @@ export const ProductService = {
   },
 
   /**
-   * Consulta el stock de un producto
+   * Get product stock
    */
-  async getStock(productId, colorName, sizeName) {
-    const data = await graphqlClient.query(GET_PRODUCT_STOCK, {
-      productId,
+  async getStock(
+    productId: string | number,
+    colorName?: string,
+    sizeName?: string
+  ): Promise<StockItem[]> {
+    const data = await graphqlClient.query<QuantityProductsResponse>(GET_PRODUCT_STOCK, {
+      productId: productId.toString(),
     });
 
-    let stock =
+    let stock: StockItem[] =
       data.quantityProducts?.data?.map((qp) => ({
         id: qp.id,
         quantity_showroom: qp.attributes.quantity_showroom,
@@ -149,14 +219,14 @@ export const ProductService = {
         size_name: qp.attributes.size?.data?.attributes?.name,
       })) || [];
 
-    // Filtrar por color si se especificó
+    // Filter by color if specified
     if (colorName) {
       stock = stock.filter(
         (s) => s.color_name?.toLowerCase() === colorName.toLowerCase()
       );
     }
 
-    // Filtrar por talla si se especificó
+    // Filter by size if specified
     if (sizeName) {
       stock = stock.filter((s) => s.size_name === sizeName);
     }
@@ -165,19 +235,19 @@ export const ProductService = {
   },
 
   /**
-   * Obtiene el precio actual del producto (considerando descuentos)
+   * Get current product price (considering discounts)
    */
-  async getCurrentPrice(productId) {
+  async getCurrentPrice(productId: string | number): Promise<number | null> {
     const product = await this.getProductById(productId);
 
     if (!product) return null;
 
-    let price = parseFloat(product.price);
+    let price = product.price;
 
     if (product.discount && product.discount_type) {
       const now = new Date();
 
-      // Verificar si el descuento está activo
+      // Check if discount is active
       const startOk =
         !product.start_discount || new Date(product.start_discount) <= now;
       const endOk =
@@ -196,10 +266,10 @@ export const ProductService = {
   },
 
   /**
-   * Busca un color por nombre
+   * Find a color by name
    */
-  async getColorByName(name) {
-    const data = await graphqlClient.query(GET_COLOR_BY_NAME, { name });
+  async getColorByName(name: string): Promise<Color | null> {
+    const data = await graphqlClient.query<ColorsResponse>(GET_COLOR_BY_NAME, { name });
     const color = data.colors?.data?.[0];
     if (!color) return null;
     return {
@@ -210,10 +280,10 @@ export const ProductService = {
   },
 
   /**
-   * Busca una talla por nombre
+   * Find a size by name
    */
-  async getSizeByName(name) {
-    const data = await graphqlClient.query(GET_SIZE_BY_NAME, { name });
+  async getSizeByName(name: string): Promise<Size | null> {
+    const data = await graphqlClient.query<SizesResponse>(GET_SIZE_BY_NAME, { name });
     const size = data.sizes?.data?.[0];
     if (!size) return null;
     return {

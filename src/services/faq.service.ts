@@ -1,12 +1,28 @@
 import { graphqlClient } from "../graphql/client.js";
 import { GET_FAQS } from "../graphql/queries/faqs.js";
+import type { FAQ } from "../types/index.js";
+
+interface FAQItem {
+  title: string;
+  content: string;
+}
+
+interface FAQsResponse {
+  faq?: {
+    data: {
+      attributes: {
+        items: FAQItem[];
+      };
+    };
+  };
+}
 
 export const FaqService = {
   /**
-   * Obtiene todas las FAQs
+   * Get all FAQs
    */
-  async getAllFaqs() {
-    const data = await graphqlClient.query(GET_FAQS);
+  async getAllFaqs(): Promise<FAQ[]> {
+    const data = await graphqlClient.query<FAQsResponse>(GET_FAQS);
 
     const items = data.faq?.data?.attributes?.items || [];
 
@@ -17,12 +33,12 @@ export const FaqService = {
   },
 
   /**
-   * Busca FAQs por palabras clave
+   * Search FAQs by keywords
    */
-  async searchFaq(query) {
+  async searchFaq(query: string): Promise<FAQ[]> {
     const faqs = await this.getAllFaqs();
 
-    // Normalizar la consulta
+    // Normalize query
     const normalizedQuery = this.normalizeText(query);
     const queryWords = normalizedQuery.split(/\s+/).filter((w) => w.length > 2);
 
@@ -30,7 +46,7 @@ export const FaqService = {
       return faqs;
     }
 
-    // Calcular score de relevancia para cada FAQ
+    // Calculate relevance score for each FAQ
     const scoredFaqs = faqs.map((faq) => {
       const titleNormalized = this.normalizeText(faq.title);
       const contentNormalized = this.normalizeText(faq.content);
@@ -38,11 +54,11 @@ export const FaqService = {
       let score = 0;
 
       for (const word of queryWords) {
-        // Coincidencia en título vale más
+        // Title match is worth more
         if (titleNormalized.includes(word)) {
           score += 3;
         }
-        // Coincidencia en contenido
+        // Content match
         if (contentNormalized.includes(word)) {
           score += 1;
         }
@@ -51,30 +67,30 @@ export const FaqService = {
       return { ...faq, score };
     });
 
-    // Filtrar y ordenar por relevancia
+    // Filter and sort by relevance
     return scoredFaqs
       .filter((faq) => faq.score > 0)
       .sort((a, b) => b.score - a.score);
   },
 
   /**
-   * Normaliza texto para búsqueda
+   * Normalize text for search
    */
-  normalizeText(text) {
+  normalizeText(text: string | null | undefined): string {
     if (!text) return "";
     return text
       .toLowerCase()
       .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "") // Quitar acentos
+      .replace(/[\u0300-\u036f]/g, "") // Remove accents
       .replace(/[^a-z0-9\s]/g, " ")
       .replace(/\s+/g, " ")
       .trim();
   },
 
   /**
-   * Elimina tags HTML
+   * Remove HTML tags
    */
-  stripHtml(html) {
+  stripHtml(html: string | null | undefined): string {
     if (!html) return "";
     return html
       .replace(/<[^>]*>/g, "")
