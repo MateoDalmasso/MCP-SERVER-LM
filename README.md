@@ -246,16 +246,19 @@ Bot:
 The MCP server includes comprehensive TypeScript types aligned with the frontend:
 
 ### Customer Types
+
 - `CustomerBillType`: "A" | "B" (invoice types)
 - `CustomerCondition`: Fiscal conditions (IVA categories)
 - `CustomerWhereToPickUp`: Pickup location options
 - `CustomerValueToDeclare`: Declaration value options
 
 ### Product Types
+
 - `ProductDiscountType`: "porcentaje" | "precio" (percentage or fixed price)
 - `ProductLine`: Product line keys (remeras, buzos, camperas, etc.)
 
 ### Order Types
+
 - `OrderType`: Order origin (Showroom, WhatsApp, Instagram, TikTok, MercadoLibre, Tienda)
 - `DeliveryType`: "Retiro" | "Envío" (pickup or shipping)
 - `OrderPayType`: Payment methods (Efectivo, Transferencia, Cheque, MercadoPago, Otro)

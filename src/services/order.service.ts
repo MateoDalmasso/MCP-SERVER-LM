@@ -9,16 +9,19 @@ import {
   UPDATE_QUANTITY_PRODUCT,
 } from "../graphql/queries/orders.js";
 import type {
+  DeliveryType,
   FormattedOrderStatus,
   Order,
   OrderCreateInput,
+  OrderPayType,
+  OrderType,
   StrapiEntity,
 } from "../types/index.js";
 import { ProductService } from "./product.service.js";
 
 interface OrderAttributes {
   uuid: string;
-  type_order: string;
+  type_order: OrderType | string;
   price: number;
   amount_paid: number;
   discounts?: number;
@@ -26,8 +29,8 @@ interface OrderAttributes {
   assembly: boolean;
   finalized: boolean;
   controlled: boolean;
-  type_delivery: string;
-  type_pay?: string;
+  type_delivery: DeliveryType | string;
+  type_pay?: OrderPayType;
   tracking_code?: string;
   tracking_link?: string;
   date_retire?: string;

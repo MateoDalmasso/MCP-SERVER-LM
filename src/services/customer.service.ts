@@ -9,8 +9,12 @@ import {
 } from "../graphql/queries/customers.js";
 import type {
   Customer,
+  CustomerBillType,
+  CustomerCondition,
   CustomerCreateInput,
   CustomerSearchParams,
+  CustomerValueToDeclare,
+  CustomerWhereToPickUp,
   IdentifyCustomerResult,
   StrapiEntity,
 } from "../types/index.js";
@@ -19,7 +23,7 @@ interface CustomerAttributes {
   name?: string;
   cuit: number;
   business_name: string;
-  bill_type: "A" | "B";
+  bill_type: CustomerBillType;
   province: string;
   location: string;
   address?: string;
@@ -27,9 +31,9 @@ interface CustomerAttributes {
   phone: number;
   email: string;
   avatar?: number;
-  condition?: "Responsable inscripto" | "Monotributista" | "Consumidor final";
-  where_to_pick_up?: string;
-  value_to_declare?: string;
+  condition?: CustomerCondition;
+  where_to_pick_up?: CustomerWhereToPickUp;
+  value_to_declare?: CustomerValueToDeclare;
   price_to_declare?: number;
 }
 
