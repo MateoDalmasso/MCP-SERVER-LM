@@ -1,4 +1,4 @@
-import { graphqlClient } from "../graphql/client.js";
+import { graphqlClient, buildImageUrl } from "../graphql/client.js";
 import {
   GET_CLOTH_BY_NAME,
   GET_CLOTHS,
@@ -134,7 +134,7 @@ function extractProductData(
     images:
       attrs.images?.data?.map((img) => ({
         id: img.id,
-        url: img.attributes.url,
+        url: buildImageUrl(img.attributes.url),
       })) || [],
     categories:
       attrs.categories?.data?.map((cat) => ({
@@ -335,6 +335,11 @@ export const ProductService = {
       active: attrs.active,
       visible: attrs.visible,
       sold_out: attrs.sold_out,
+      images:
+        attrs.images?.data?.map((img) => ({
+          id: img.id,
+          url: buildImageUrl(img.attributes.url),
+        })) || [],
       sizes:
         attrs.sizes?.data?.map((s) => ({
           id: s.id,
@@ -350,13 +355,17 @@ export const ProductService = {
   },
 
   /**
-   * Get product stock
+   * Get product stock with product details
    */
   async getStock(
     productId: string | number,
     colorName?: string,
     sizeName?: string
-  ): Promise<StockItem[]> {
+  ): Promise<{
+    stock: StockItem[];
+    product: Product | null;
+  }> {
+    // Get stock data
     const data = await graphqlClient.query<QuantityProductsResponse>(
       GET_PRODUCT_STOCK,
       {
@@ -387,7 +396,10 @@ export const ProductService = {
       stock = stock.filter((s) => s.size_name === sizeName);
     }
 
-    return stock;
+    // Get product details including images
+    const product = await this.getProductById(productId);
+
+    return { stock, product };
   },
 
   /**

@@ -11,6 +11,21 @@ dotenv.config({ path: join(__dirname, "../../.env") });
 const STRAPI_URL = process.env.STRAPI_URL || "http://localhost:1337";
 const STRAPI_TOKEN = process.env.STRAPI_TOKEN || "";
 
+/**
+ * Build full URL for Strapi assets
+ */
+export function buildImageUrl(url: string): string {
+  if (!url) return "";
+  // If URL is already absolute, return as is
+  if (url.startsWith("http://") || url.startsWith("https://")) {
+    return url;
+  }
+  // Otherwise, prepend STRAPI_URL
+  return `${STRAPI_URL}${url.startsWith("/") ? url : "/" + url}`;
+}
+
+export { STRAPI_URL };
+
 interface GraphQLClientResponse<T = unknown> {
   data?: T;
   errors?: Array<{ message: string }>;

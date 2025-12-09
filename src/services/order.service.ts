@@ -239,7 +239,7 @@ export const OrderService = {
       }
 
       // Verify stock
-      const stock = await ProductService.getStock(item.product_id);
+      const { stock } = await ProductService.getStock(item.product_id);
       const stockItem = stock.find(
         (s) =>
           s.color_id === item.color_id.toString() &&
