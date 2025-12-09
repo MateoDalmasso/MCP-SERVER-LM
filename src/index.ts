@@ -586,7 +586,7 @@ server.tool(
 
         for (const productSize of productSizes) {
           // Check stock for this combination
-          const stock = await ProductService.getStock(
+          const { stock } = await ProductService.getStock(
             product.id,
             colorEntity.name,
             productSize.name
@@ -651,7 +651,7 @@ server.tool(
         }
 
         // Check stock
-        const stock = await ProductService.getStock(
+        const { stock } = await ProductService.getStock(
           product.id,
           colorEntity.name,
           sizeEntity.name
