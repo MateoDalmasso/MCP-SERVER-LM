@@ -330,8 +330,18 @@ server.tool(
                   available: !p.sold_out,
                   line: p.line?.name || null,
                   cloth: p.cloth?.name || null,
-                  sizes: p.sizes?.map((s) => s.name) || [],
-                  colors: p.colors?.map((c) => c.name) || [],
+                  images: p.images || [],
+                  sizes:
+                    p.sizes?.map((s) => ({
+                      id: s.id,
+                      name: s.name,
+                    })) || [],
+                  colors:
+                    p.colors?.map((c) => ({
+                      id: c.id,
+                      name: c.name,
+                      class: c.class,
+                    })) || [],
                 })),
                 suggestion:
                   products.length === 10
@@ -360,7 +370,7 @@ server.tool(
 
 server.tool(
   "check_stock",
-  "Checks available stock for a specific product by color and size.",
+  "Checks available stock for a specific product by color and size. Returns product image if available.",
   {
     product_id: z.number().describe("Product ID"),
     color: z.string().optional().describe("Color name (optional)"),
@@ -368,15 +378,28 @@ server.tool(
   },
   async ({ product_id, color, size }) => {
     try {
-      const stock = await ProductService.getStock(product_id, color, size);
+      const { stock, product } = await ProductService.getStock(
+        product_id,
+        color,
+        size
+      );
+
+      // Check if there's any stock available
+      const hasStock = stock.some(
+        (s) => s.quantity_showroom + s.quantity_store_1 > 0
+      );
 
       return {
         content: [
           {
-            type: "text",
+            type: "text" as const,
             text: JSON.stringify(
               {
                 product_id,
+                product_name: product?.title,
+                product_code: product?.code,
+                price: product?.price,
+                has_stock: hasStock,
                 stock: stock.map((s) => ({
                   color: s.color_name,
                   size: s.size_name,
@@ -384,6 +407,10 @@ server.tool(
                   warehouse_quantity: s.quantity_store_1,
                   total: s.quantity_showroom + s.quantity_store_1,
                 })),
+                image_url:
+                  hasStock && product?.images && product.images.length > 0
+                    ? product.images[0].url
+                    : null,
               },
               null,
               2
@@ -559,7 +586,7 @@ server.tool(
 
         for (const productSize of productSizes) {
           // Check stock for this combination
-          const stock = await ProductService.getStock(
+          const { stock } = await ProductService.getStock(
             product.id,
             colorEntity.name,
             productSize.name
@@ -624,7 +651,7 @@ server.tool(
         }
 
         // Check stock
-        const stock = await ProductService.getStock(
+        const { stock } = await ProductService.getStock(
           product.id,
           colorEntity.name,
           sizeEntity.name
