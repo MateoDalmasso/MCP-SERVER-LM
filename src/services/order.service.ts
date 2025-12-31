@@ -7,6 +7,8 @@ import {
   GET_ORDERS_BY_CUSTOMER_PHONE,
   GET_ORDERS_BY_USER_ID,
   UPDATE_QUANTITY_PRODUCT,
+  CANCEL_ORDER,
+  GET_CUSTOMER_ORDER_HISTORY,
 } from "../graphql/queries/orders.js";
 import type {
   DeliveryType,
@@ -433,7 +435,9 @@ export const OrderService = {
   formatOrderStatus(order: Order): FormattedOrderStatus {
     let status = "Pending";
 
-    if (order.finalized) {
+    if (order.deleted) {
+      status = "Cancelled";
+    } else if (order.finalized) {
       status = "Delivered";
     } else if (order.assembly) {
       status =
@@ -463,5 +467,93 @@ export const OrderService = {
         size: d.size,
       })),
     };
+  },
+
+  /**
+   * Cancel an order
+   */
+  async cancelOrder(
+    orderId: string | number,
+    reason?: string
+  ): Promise<{ success: boolean; message: string }> {
+    // First check if order exists and can be cancelled
+    const order = await this.getOrderStatus(
+      typeof orderId === "number" ? orderId : parseInt(orderId)
+    );
+
+    if (!order) {
+      return {
+        success: false,
+        message: "Order not found",
+      };
+    }
+
+    if (order.deleted) {
+      return {
+        success: false,
+        message: "Order is already cancelled",
+      };
+    }
+
+    if (order.finalized) {
+      return {
+        success: false,
+        message: "Cannot cancel a finalized/delivered order",
+      };
+    }
+
+    // Cancel the order
+    interface CancelOrderResponse {
+      updateOrder?: {
+        data: {
+          id: string;
+          attributes: {
+            uuid: string;
+            deleted: boolean;
+            note_cancelled?: string;
+          };
+        };
+      };
+    }
+
+    const data = await graphqlClient.mutate<CancelOrderResponse>(CANCEL_ORDER, {
+      id: orderId.toString(),
+      noteCancelled: reason || "Cancelled via WhatsApp",
+    });
+
+    if (!data.updateOrder?.data) {
+      return {
+        success: false,
+        message: "Failed to cancel order",
+      };
+    }
+
+    return {
+      success: true,
+      message: `Order #${orderId} has been cancelled`,
+    };
+  },
+
+  /**
+   * Get order history for a customer
+   */
+  async getCustomerOrderHistory(
+    customerId: string | number,
+    page: number = 1,
+    pageSize: number = 10
+  ): Promise<Order[]> {
+    const data = await graphqlClient.query<OrdersResponse>(
+      GET_CUSTOMER_ORDER_HISTORY,
+      {
+        customerId: customerId.toString(),
+        page,
+        pageSize,
+      }
+    );
+
+    return (
+      (data.orders?.data?.map(extractOrderData).filter(Boolean) as Order[]) ||
+      []
+    );
   },
 };

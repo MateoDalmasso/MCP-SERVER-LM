@@ -48,15 +48,6 @@ export const PRODUCT_FRAGMENT = `
             }
           }
         }
-        cloth {
-          data {
-            id
-            attributes {
-              name
-              slug
-            }
-          }
-        }
         sizes {
           data {
             id
@@ -122,17 +113,15 @@ export const SEARCH_PRODUCTS = `
     $deleted: Boolean
     $categories: [ID]
     $line: ID
-    $cloth: ID
   ) {
     products(
       filters: {
-        search_input: { containsi: $pattern }
+        search_input: { contains: $pattern }
         active: { eq: $active }
         visible: { eq: $visible }
         deleted: { eq: $deleted }
         categories: { id: { in: $categories } }
         line: { id: { eq: $line } }
-        cloth: { id: { eq: $cloth } }
       }
       sort: "updatedAt:desc"
       pagination: { pageSize: $pageSize, page: $page }
@@ -268,94 +257,96 @@ export const GET_SIZE_BY_NAME = `
 `;
 
 // ============================================
-// LINES (Product Age Ranges)
+// FILTERED PRODUCT QUERIES
 // ============================================
 
-export const GET_LINES = `
-  query GetLines {
-    lines(
-      filters: { active: { eq: true } }
-      sort: "order:asc"
-      pagination: { limit: 100 }
-    ) {
-      data {
-        id
-        attributes {
-          name
-          slug
-          active
-        }
-      }
-    }
-  }
-`;
-
-export const GET_LINE_BY_NAME = `
-  query GetLineByName($name: String!) {
-    lines(
-      filters: { 
-        or: [
-          { name: { containsi: $name } }
-          { slug: { containsi: $name } }
-        ]
+export const GET_PRODUCTS_BY_CATEGORY = `
+  query GetProductsByCategory($categoryId: ID!, $pageSize: Int!, $page: Int!) {
+    products(
+      filters: {
+        categories: { id: { eq: $categoryId } }
         active: { eq: true }
+        visible: { eq: true }
+        deleted: { eq: false }
       }
-      pagination: { limit: 5 }
+      sort: "updatedAt:desc"
+      pagination: { pageSize: $pageSize, page: $page }
     ) {
-      data {
-        id
-        attributes {
-          name
-          slug
-          active
-        }
-      }
+      ...productFragment
     }
   }
+  ${PRODUCT_FRAGMENT}
 `;
 
-// ============================================
-// CLOTHS (Fabric Types)
-// ============================================
-
-export const GET_CLOTHS = `
-  query GetCloths {
-    cloths(
-      filters: { active: { eq: true } }
-      pagination: { limit: 100 }
-    ) {
-      data {
-        id
-        attributes {
-          name
-          slug
-          active
-        }
-      }
-    }
-  }
-`;
-
-export const GET_CLOTH_BY_NAME = `
-  query GetClothByName($name: String!) {
-    cloths(
-      filters: { 
-        or: [
-          { name: { containsi: $name } }
-          { slug: { containsi: $name } }
-        ]
+export const GET_PRODUCTS_BY_LINE = `
+  query GetProductsByLine($lineId: ID!, $pageSize: Int!, $page: Int!) {
+    products(
+      filters: {
+        line: { id: { eq: $lineId } }
         active: { eq: true }
+        visible: { eq: true }
+        deleted: { eq: false }
       }
-      pagination: { limit: 5 }
+      sort: "updatedAt:desc"
+      pagination: { pageSize: $pageSize, page: $page }
     ) {
-      data {
-        id
-        attributes {
-          name
-          slug
-          active
-        }
-      }
+      ...productFragment
     }
   }
+  ${PRODUCT_FRAGMENT}
+`;
+
+export const GET_PRODUCTS_BY_SEASON = `
+  query GetProductsBySeason($seasonId: ID!, $pageSize: Int!, $page: Int!) {
+    products(
+      filters: {
+        season: { id: { eq: $seasonId } }
+        active: { eq: true }
+        visible: { eq: true }
+        deleted: { eq: false }
+      }
+      sort: "updatedAt:desc"
+      pagination: { pageSize: $pageSize, page: $page }
+    ) {
+      ...productFragment
+    }
+  }
+  ${PRODUCT_FRAGMENT}
+`;
+
+export const GET_PRODUCTS_ON_SALE = `
+  query GetProductsOnSale($currentDate: DateTime!, $pageSize: Int!, $page: Int!) {
+    products(
+      filters: {
+        discount: { gt: 0 }
+        start_discount: { lte: $currentDate }
+        end_discount: { gte: $currentDate }
+        active: { eq: true }
+        visible: { eq: true }
+        deleted: { eq: false }
+      }
+      sort: "discount:desc"
+      pagination: { pageSize: $pageSize, page: $page }
+    ) {
+      ...productFragment
+    }
+  }
+  ${PRODUCT_FRAGMENT}
+`;
+
+export const GET_NEW_ARRIVALS = `
+  query GetNewArrivals($pageSize: Int!, $page: Int!) {
+    products(
+      filters: {
+        active: { eq: true }
+        visible: { eq: true }
+        deleted: { eq: false }
+      }
+      sort: "createdAt:desc"
+      pagination: { pageSize: $pageSize, page: $page }
+    ) {
+      ...productFragment
+    }
+  }
+  ${PRODUCT_FRAGMENT}
 `;

@@ -7,6 +7,10 @@ import { CustomerService } from "./services/customer.service.js";
 import { FaqService } from "./services/faq.service.js";
 import { OrderService } from "./services/order.service.js";
 import { ProductService } from "./services/product.service.js";
+import { CatalogService } from "./services/catalog.service.js";
+import { BusinessService } from "./services/business.service.js";
+import { WhatsAppService } from "./services/whatsapp.service.js";
+import { CartService, CartItem } from "./services/cart.service.js";
 
 // Create MCP server
 const server = new McpServer({
@@ -974,6 +978,1408 @@ server.tool(
               null,
               2
             ),
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ error: (error as Error).message }),
+          },
+        ],
+        isError: true,
+      };
+    }
+  }
+);
+
+// ============================================
+// CATALOG TOOLS (Categories, Lines, Colors, Sizes)
+// ============================================
+
+server.tool(
+  "get_categories",
+  `Gets all product categories available in the store.
+  Use this to show customers what types of products are available.
+  Categories can have parent-child relationships and be filtered by season.`,
+  {
+    active_only: z
+      .boolean()
+      .optional()
+      .default(true)
+      .describe("Only return active categories (default: true)"),
+  },
+  async ({ active_only }) => {
+    try {
+      const categories = await CatalogService.getCategories(active_only);
+
+      // Group by parent/child relationship
+      const parentCategories = categories.filter((c) => !c.parent);
+      const formattedCategories = parentCategories.map((parent) => ({
+        id: parent.id,
+        name: parent.name,
+        slug: parent.slug,
+        season: parent.parent_season || "Ambas",
+        subcategories: parent.children || [],
+      }));
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                count: categories.length,
+                categories: formattedCategories,
+                all_categories: categories.map((c) => ({
+                  id: c.id,
+                  name: c.name,
+                  slug: c.slug,
+                })),
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ error: (error as Error).message }),
+          },
+        ],
+        isError: true,
+      };
+    }
+  }
+);
+
+server.tool(
+  "get_lines",
+  `Gets all product lines (age ranges) available.
+  Lines represent age groups: New Born, Babies, Kids, Teens.
+  Each line has specific sizes associated with it.
+  Use this to help customers find products for specific age ranges.`,
+  {
+    active_only: z
+      .boolean()
+      .optional()
+      .default(true)
+      .describe("Only return active lines (default: true)"),
+  },
+  async ({ active_only }) => {
+    try {
+      const lines = await CatalogService.getLines(active_only);
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                count: lines.length,
+                lines: lines.map((l) => ({
+                  id: l.id,
+                  name: l.name,
+                  slug: l.slug,
+                  description: l.description,
+                  available_sizes: l.sizes?.map((s) => s.name) || [],
+                })),
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ error: (error as Error).message }),
+          },
+        ],
+        isError: true,
+      };
+    }
+  }
+);
+
+server.tool(
+  "get_product_options",
+  `Gets available colors and sizes for a specific product.
+  Use this when customer asks about available options for a product.
+  Returns the colors and sizes that the product comes in.`,
+  {
+    product_id: z.number().describe("Product ID to get options for"),
+  },
+  async ({ product_id }) => {
+    try {
+      const options = await CatalogService.getProductColorsAndSizes(product_id);
+
+      if (!options) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                found: false,
+                message: "Product not found",
+              }),
+            },
+          ],
+        };
+      }
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                product_id,
+                available_colors: options.colors.map((c) => ({
+                  id: c.id,
+                  name: c.name,
+                })),
+                available_sizes: options.sizes.map((s) => ({
+                  id: s.id,
+                  name: s.name,
+                })),
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ error: (error as Error).message }),
+          },
+        ],
+        isError: true,
+      };
+    }
+  }
+);
+
+// ============================================
+// BUSINESS INFO TOOLS (Prices, Banks, Places, Shop Status)
+// ============================================
+
+server.tool(
+  "get_prices_config",
+  `Gets pricing configuration: shipping costs, discounts, and surcharges.
+  Use this to answer questions about:
+  - Shipping cost
+  - Cash payment discount
+  - Card payment surcharge
+  - Volume/curve discount and minimum amount`,
+  {},
+  async () => {
+    try {
+      const pricesInfo = await BusinessService.getPricesInfo();
+
+      const formatCurrency = (amount: number | null) =>
+        amount !== null
+          ? new Intl.NumberFormat("es-AR", {
+              style: "currency",
+              currency: "ARS",
+              minimumFractionDigits: 0,
+            }).format(amount)
+          : "No configurado";
+
+      const formatPercent = (amount: number | null) =>
+        amount !== null ? `${amount}%` : "No configurado";
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                shipping: {
+                  cost: pricesInfo.shipping_cost,
+                  formatted: formatCurrency(pricesInfo.shipping_cost),
+                },
+                cash_discount: {
+                  percent: pricesInfo.cash_discount_percent,
+                  formatted: formatPercent(pricesInfo.cash_discount_percent),
+                  description: pricesInfo.cash_discount_percent
+                    ? `${pricesInfo.cash_discount_percent}% de descuento pagando en efectivo`
+                    : null,
+                },
+                card_surcharge: {
+                  percent: pricesInfo.card_surcharge_percent,
+                  formatted: formatPercent(pricesInfo.card_surcharge_percent),
+                  description: pricesInfo.card_surcharge_percent
+                    ? `${pricesInfo.card_surcharge_percent}% de recargo con tarjeta`
+                    : null,
+                },
+                curve_discount: {
+                  percent: pricesInfo.curve_discount_percent,
+                  minimum_amount: pricesInfo.curve_minimum_amount,
+                  formatted_minimum: formatCurrency(pricesInfo.curve_minimum_amount),
+                  description:
+                    pricesInfo.curve_discount_percent && pricesInfo.curve_minimum_amount
+                      ? `${pricesInfo.curve_discount_percent}% de descuento en compras mayores a ${formatCurrency(pricesInfo.curve_minimum_amount)}`
+                      : null,
+                },
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ error: (error as Error).message }),
+          },
+        ],
+        isError: true,
+      };
+    }
+  }
+);
+
+server.tool(
+  "get_bank_accounts",
+  `Gets bank account information for payments via transfer.
+  Returns CBU/CVU, alias, owner name and CUIT for each active account.
+  Use this when customer asks where to transfer money or payment details.`,
+  {},
+  async () => {
+    try {
+      const accounts = await BusinessService.getBankAccounts(true);
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                count: accounts.length,
+                accounts: accounts.map((a) => ({
+                  bank: a.name,
+                  owner: a.owner,
+                  cuit: a.cuit,
+                  type: a.type_account.toUpperCase(),
+                  number: a.account,
+                  alias: a.alias,
+                })),
+                message:
+                  accounts.length > 0
+                    ? "Puede transferir a cualquiera de estas cuentas"
+                    : "No hay cuentas bancarias configuradas",
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ error: (error as Error).message }),
+          },
+        ],
+        isError: true,
+      };
+    }
+  }
+);
+
+server.tool(
+  "get_physical_places",
+  `Gets all physical locations (showroom, pickup points).
+  Returns name, address and identifier for each location.
+  Use this when customer asks about pickup locations or store address.`,
+  {},
+  async () => {
+    try {
+      const places = await BusinessService.getPhysicalPlaces();
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                count: places.length,
+                places: places.map((p) => ({
+                  id: p.id,
+                  name: p.name,
+                  address: p.address,
+                  key: p.key,
+                })),
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ error: (error as Error).message }),
+          },
+        ],
+        isError: true,
+      };
+    }
+  }
+);
+
+server.tool(
+  "check_shop_status",
+  `Checks if the online shop is currently active/open.
+  Use this to inform customers if the store is temporarily closed
+  or not accepting orders at the moment.`,
+  {},
+  async () => {
+    try {
+      const state = await BusinessService.getShopState();
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                is_open: state.active,
+                status: state.active ? "ABIERTO" : "CERRADO",
+                message: state.active
+                  ? "La tienda está abierta y recibiendo pedidos"
+                  : "La tienda está temporalmente cerrada. Por favor intente más tarde.",
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ error: (error as Error).message }),
+          },
+        ],
+        isError: true,
+      };
+    }
+  }
+);
+
+// ============================================
+// WHATSAPP MEDIA TOOLS
+// ============================================
+
+server.tool(
+  "send_product_image",
+  `Sends a product image with price to the customer via WhatsApp.
+  Use this when customer wants to see a product visually.
+  The image will be sent with the product name and price as caption.`,
+  {
+    phone: z.string().describe("Customer WhatsApp phone number"),
+    product_id: z.number().describe("Product ID to send"),
+  },
+  async ({ phone, product_id }) => {
+    try {
+      const result = await WhatsAppService.sendProduct(phone, product_id);
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                success: result.success,
+                message: result.success
+                  ? "Imagen del producto enviada correctamente"
+                  : "Error al enviar la imagen",
+                details: result,
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ error: (error as Error).message }),
+          },
+        ],
+        isError: true,
+      };
+    }
+  }
+);
+
+server.tool(
+  "send_multiple_product_images",
+  `Sends multiple product images to the customer via WhatsApp.
+  Use this when customer wants to see several products at once.
+  Images are sent with a 1 second delay between each to avoid rate limiting.`,
+  {
+    phone: z.string().describe("Customer WhatsApp phone number"),
+    product_ids: z
+      .array(z.number())
+      .describe("Array of product IDs to send"),
+  },
+  async ({ phone, product_ids }) => {
+    try {
+      const result = await WhatsAppService.sendProducts(phone, product_ids);
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                success: result.success,
+                message: result.message,
+                products_sent: result.data?.filter((d) => d.success).length || 0,
+                products_failed: result.data?.filter((d) => !d.success).length || 0,
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ error: (error as Error).message }),
+          },
+        ],
+        isError: true,
+      };
+    }
+  }
+);
+
+server.tool(
+  "send_order_images",
+  `Sends all product images from an order to the customer via WhatsApp.
+  Use this when customer wants to see the products in their order.
+  Each product is sent with its color, size, quantity and price.`,
+  {
+    phone: z.string().describe("Customer WhatsApp phone number"),
+    order_id: z.number().describe("Order ID to send products from"),
+  },
+  async ({ phone, order_id }) => {
+    try {
+      const result = await WhatsAppService.sendOrderDetails(phone, order_id);
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                success: result.success,
+                message: result.message,
+                items_sent: result.data?.filter((d) => d.success).length || 0,
+                items_failed: result.data?.filter((d) => !d.success).length || 0,
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ error: (error as Error).message }),
+          },
+        ],
+        isError: true,
+      };
+    }
+  }
+);
+
+// ============================================
+// MEDIUM PRIORITY TOOLS - Product Filters
+// ============================================
+
+server.tool(
+  "get_products_by_category",
+  `Gets products filtered by a specific category.
+  Use this when customer asks for products of a specific type (pants, shirts, etc.)
+  Requires the category ID from get_categories.`,
+  {
+    category_id: z.number().describe("Category ID to filter by"),
+    page: z.number().optional().default(1).describe("Page number (default: 1)"),
+    limit: z.number().optional().default(10).describe("Products per page (default: 10)"),
+  },
+  async ({ category_id, page, limit }) => {
+    try {
+      const products = await ProductService.getProductsByCategory(
+        category_id,
+        page,
+        limit
+      );
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                count: products.length,
+                page,
+                products: products.map((p) => ({
+                  id: p.id,
+                  code: p.code,
+                  name: p.title,
+                  price: p.price,
+                  discount: p.discount,
+                  available: !p.sold_out,
+                })),
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ error: (error as Error).message }),
+          },
+        ],
+        isError: true,
+      };
+    }
+  }
+);
+
+server.tool(
+  "get_products_by_line",
+  `Gets products filtered by a specific line (age range).
+  Lines: New Born, Babies, Kids, Teens.
+  Use this when customer asks for products for a specific age.
+  Requires the line ID from get_lines.`,
+  {
+    line_id: z.number().describe("Line ID to filter by"),
+    page: z.number().optional().default(1).describe("Page number (default: 1)"),
+    limit: z.number().optional().default(10).describe("Products per page (default: 10)"),
+  },
+  async ({ line_id, page, limit }) => {
+    try {
+      const products = await ProductService.getProductsByLine(line_id, page, limit);
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                count: products.length,
+                page,
+                products: products.map((p) => ({
+                  id: p.id,
+                  code: p.code,
+                  name: p.title,
+                  price: p.price,
+                  line: p.line?.name,
+                  sizes: p.sizes?.map((s) => s.name) || [],
+                })),
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ error: (error as Error).message }),
+          },
+        ],
+        isError: true,
+      };
+    }
+  }
+);
+
+server.tool(
+  "get_products_by_season",
+  `Gets products filtered by season (Winter/Summer).
+  Use this when customer asks for seasonal products.
+  Requires the season ID.`,
+  {
+    season_id: z.number().describe("Season ID to filter by"),
+    page: z.number().optional().default(1).describe("Page number (default: 1)"),
+    limit: z.number().optional().default(10).describe("Products per page (default: 10)"),
+  },
+  async ({ season_id, page, limit }) => {
+    try {
+      const products = await ProductService.getProductsBySeason(
+        season_id,
+        page,
+        limit
+      );
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                count: products.length,
+                page,
+                products: products.map((p) => ({
+                  id: p.id,
+                  code: p.code,
+                  name: p.title,
+                  price: p.price,
+                  available: !p.sold_out,
+                })),
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ error: (error as Error).message }),
+          },
+        ],
+        isError: true,
+      };
+    }
+  }
+);
+
+server.tool(
+  "get_products_on_sale",
+  `Gets products that are currently on sale with active discounts.
+  Use this when customer asks about offers, promotions or discounts.`,
+  {
+    page: z.number().optional().default(1).describe("Page number (default: 1)"),
+    limit: z.number().optional().default(10).describe("Products per page (default: 10)"),
+  },
+  async ({ page, limit }) => {
+    try {
+      const products = await ProductService.getProductsOnSale(page, limit);
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                count: products.length,
+                page,
+                message:
+                  products.length > 0
+                    ? `Found ${products.length} products on sale`
+                    : "No products on sale at the moment",
+                products: products.map((p) => ({
+                  id: p.id,
+                  code: p.code,
+                  name: p.title,
+                  original_price: p.price,
+                  discount: p.discount,
+                  discount_type: p.discount_type,
+                  available: !p.sold_out,
+                })),
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ error: (error as Error).message }),
+          },
+        ],
+        isError: true,
+      };
+    }
+  }
+);
+
+server.tool(
+  "get_new_arrivals",
+  `Gets the newest products added to the store.
+  Use this when customer asks about new arrivals, latest products or what's new.`,
+  {
+    page: z.number().optional().default(1).describe("Page number (default: 1)"),
+    limit: z.number().optional().default(10).describe("Products per page (default: 10)"),
+  },
+  async ({ page, limit }) => {
+    try {
+      const products = await ProductService.getNewArrivals(page, limit);
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                count: products.length,
+                page,
+                products: products.map((p) => ({
+                  id: p.id,
+                  code: p.code,
+                  name: p.title,
+                  price: p.price,
+                  categories: p.categories?.map((c) => c.name) || [],
+                  available: !p.sold_out,
+                })),
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ error: (error as Error).message }),
+          },
+        ],
+        isError: true,
+      };
+    }
+  }
+);
+
+// ============================================
+// MEDIUM PRIORITY TOOLS - Order & Customer Management
+// ============================================
+
+server.tool(
+  "cancel_order",
+  `Cancels an existing order.
+  Can only cancel orders that are not finalized/delivered.
+  Use this when customer wants to cancel their order.`,
+  {
+    order_id: z.number().describe("Order ID to cancel"),
+    reason: z.string().optional().describe("Reason for cancellation"),
+  },
+  async ({ order_id, reason }) => {
+    try {
+      const result = await OrderService.cancelOrder(order_id, reason);
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                success: result.success,
+                message: result.message,
+                customer_message: result.success
+                  ? `Su pedido #${order_id} ha sido cancelado correctamente.`
+                  : result.message,
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ error: (error as Error).message }),
+          },
+        ],
+        isError: true,
+      };
+    }
+  }
+);
+
+server.tool(
+  "get_order_history",
+  `Gets the complete order history for a customer.
+  Use this when customer asks about their previous orders or purchase history.`,
+  {
+    customer_id: z.number().describe("Customer ID to get history for"),
+    page: z.number().optional().default(1).describe("Page number (default: 1)"),
+    limit: z.number().optional().default(10).describe("Orders per page (default: 10)"),
+  },
+  async ({ customer_id, page, limit }) => {
+    try {
+      const orders = await OrderService.getCustomerOrderHistory(
+        customer_id,
+        page,
+        limit
+      );
+
+      const formattedOrders = orders.map((o) =>
+        OrderService.formatOrderStatus(o)
+      );
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                count: formattedOrders.length,
+                page,
+                orders: formattedOrders.map((o) => ({
+                  id: o.id,
+                  date: o.date,
+                  status: o.status,
+                  total: o.total_price,
+                  items_count: o.items.length,
+                })),
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ error: (error as Error).message }),
+          },
+        ],
+        isError: true,
+      };
+    }
+  }
+);
+
+server.tool(
+  "update_customer",
+  `Updates customer information.
+  Use this when customer wants to change their address, phone, transport preference, etc.
+  Only provided fields will be updated.`,
+  {
+    customer_id: z.number().describe("Customer ID to update"),
+    name: z.string().optional().describe("Contact name"),
+    business_name: z.string().optional().describe("Business name"),
+    phone: z.string().optional().describe("New phone number"),
+    email: z.string().optional().describe("New email"),
+    province: z.string().optional().describe("Province"),
+    location: z.string().optional().describe("City/Location"),
+    address: z.string().optional().describe("Full address"),
+    transport: z.string().optional().describe("Preferred shipping transport"),
+  },
+  async ({ customer_id, ...updates }) => {
+    try {
+      // Filter out undefined values
+      const cleanUpdates = Object.fromEntries(
+        Object.entries(updates).filter(([_, v]) => v !== undefined)
+      );
+
+      if (Object.keys(cleanUpdates).length === 0) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                success: false,
+                message: "No fields provided to update",
+              }),
+            },
+          ],
+        };
+      }
+
+      const result = await CustomerService.updateCustomer(customer_id, cleanUpdates);
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                success: result.success,
+                message: result.message,
+                updated_fields: Object.keys(cleanUpdates),
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ error: (error as Error).message }),
+          },
+        ],
+        isError: true,
+      };
+    }
+  }
+);
+
+// ============================================
+// LOW PRIORITY: CART MANAGEMENT
+// ============================================
+
+server.tool(
+  "get_customer_cart",
+  `Gets the current shopping cart for a customer.
+  Returns the cart with all items, quantities, and total price.
+  Use this when customer wants to see what's in their cart.`,
+  {
+    user_id: z.number().describe("Customer's user ID"),
+  },
+  async ({ user_id }) => {
+    try {
+      const cart = await CartService.getCartByUser(user_id);
+
+      if (!cart) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                found: false,
+                message: "No cart found for this customer. Create one when they add their first item.",
+              }),
+            },
+          ],
+        };
+      }
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                found: true,
+                cart: {
+                  id: cart.id,
+                  total_price: cart.price,
+                  items: cart.items.map((item: CartItem) => ({
+                    id: item.id,
+                    product_name: item.product?.title || "Unknown",
+                    product_code: item.product?.code,
+                    color: item.color?.name,
+                    size: item.size?.name,
+                    quantity: item.quantity,
+                    unit_price: item.product?.price || 0,
+                    subtotal: item.subtotal,
+                  })),
+                  items_count: cart.items.length,
+                },
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ error: (error as Error).message }),
+          },
+        ],
+        isError: true,
+      };
+    }
+  }
+);
+
+server.tool(
+  "add_to_cart",
+  `Adds a product to the customer's cart.
+  Creates a new cart if the customer doesn't have one.
+  Validates stock availability before adding.
+  Use this when customer wants to add an item to their cart.`,
+  {
+    user_id: z.number().describe("Customer's user ID"),
+    product_id: z.number().describe("Product ID to add"),
+    color_id: z.number().describe("Selected color ID"),
+    size_id: z.number().describe("Selected size ID"),
+    quantity: z.number().min(1).describe("Quantity to add"),
+  },
+  async ({ user_id, product_id, color_id, size_id, quantity }) => {
+    try {
+      // Get or create cart
+      let cart = await CartService.getCartByUser(user_id);
+      let cartId: string;
+
+      if (!cart) {
+        const newCart = await CartService.createCart(user_id);
+        cartId = newCart.id;
+      } else {
+        cartId = cart.id;
+      }
+
+      // Add item to cart
+      const result = await CartService.addItem(
+        cartId,
+        product_id,
+        color_id,
+        size_id,
+        quantity
+      );
+
+      if (!result.success) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                success: false,
+                error: result.message,
+                suggestion: "Please try with a lower quantity or choose a different color/size combination",
+              }),
+            },
+          ],
+        };
+      }
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                success: true,
+                message: "Product added to cart",
+                cart_id: cartId,
+                item_id: result.itemId,
+                new_total: result.newTotal,
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ error: (error as Error).message }),
+          },
+        ],
+        isError: true,
+      };
+    }
+  }
+);
+
+server.tool(
+  "update_cart_item",
+  `Updates the quantity of an item in the cart.
+  Set quantity to 0 to remove the item.
+  Use this when customer wants to change the quantity of an item in their cart.`,
+  {
+    item_id: z.number().describe("Cart item ID to update"),
+    quantity: z.number().min(0).describe("New quantity (0 to remove)"),
+  },
+  async ({ item_id, quantity }) => {
+    try {
+      if (quantity === 0) {
+        const removeResult = await CartService.removeItem(item_id);
+        return {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                success: removeResult.success,
+                message: removeResult.message,
+              }),
+            },
+          ],
+        };
+      }
+
+      const result = await CartService.updateItemQuantity(item_id, quantity);
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                success: result.success,
+                message: result.message,
+                new_quantity: quantity,
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ error: (error as Error).message }),
+          },
+        ],
+        isError: true,
+      };
+    }
+  }
+);
+
+server.tool(
+  "clear_cart",
+  `Clears all items from a customer's cart.
+  Use this when customer wants to start fresh or cancel their selection.`,
+  {
+    cart_id: z.number().describe("Cart ID to clear"),
+  },
+  async ({ cart_id }) => {
+    try {
+      await CartService.clearCart(cart_id);
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({
+              success: true,
+              message: "Cart cleared successfully",
+            }),
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ error: (error as Error).message }),
+          },
+        ],
+        isError: true,
+      };
+    }
+  }
+);
+
+// ============================================
+// LOW PRIORITY: SOCIAL NETWORKS
+// ============================================
+
+server.tool(
+  "get_social_networks",
+  `Gets all social network links for Little Manny.
+  Use this when customer asks for Instagram, TikTok, Facebook, etc.`,
+  {},
+  async () => {
+    try {
+      const networks = await BusinessService.getSocialNetworks();
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                networks: networks.map((n) => ({
+                  name: n.name,
+                  url: n.link,
+                  icon: n.icon,
+                })),
+                message: "Here are our social networks where you can see more products and news!",
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ error: (error as Error).message }),
+          },
+        ],
+        isError: true,
+      };
+    }
+  }
+);
+
+// ============================================
+// LOW PRIORITY: SIZE CHART
+// ============================================
+
+server.tool(
+  "get_size_chart",
+  `Gets the size chart for a specific line (age group).
+  Use this when customer asks what sizes are available for a specific age range.
+  Lines typically represent age groups like "0-1 year", "2-4 years", etc.`,
+  {
+    line_id: z.number().describe("Line ID to get size chart for"),
+  },
+  async ({ line_id }) => {
+    try {
+      const chart = await CatalogService.getSizeChartByLine(line_id);
+
+      if (!chart) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                found: false,
+                message: "Line not found",
+              }),
+            },
+          ],
+        };
+      }
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                found: true,
+                line: chart.line.name,
+                description: chart.line.description,
+                available_sizes: chart.sizes.map((s) => s.name),
+                sizes_count: chart.sizes.length,
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ error: (error as Error).message }),
+          },
+        ],
+        isError: true,
+      };
+    }
+  }
+);
+
+// ============================================
+// LOW PRIORITY: SHIPPING CALCULATOR
+// ============================================
+
+server.tool(
+  "calculate_shipping_estimate",
+  `Provides shipping information and estimates.
+  NOTE: Actual shipping costs depend on transport company rates.
+  This tool provides guidance based on store configuration.`,
+  {
+    province: z.string().describe("Destination province"),
+    estimated_weight_kg: z.number().optional().describe("Estimated package weight in kg"),
+  },
+  async ({ province, estimated_weight_kg }) => {
+    try {
+      const pricesConfig = await BusinessService.getPricesConfig();
+
+      // Find shipping base if available
+      const shippingBase = pricesConfig.find((p) => p.type === "envio")?.amount;
+
+      // Build response based on available config
+      const response: Record<string, unknown> = {
+        destination: province,
+        shipping_info: {
+          message: "Shipping cost varies by transport company. We work with multiple carriers.",
+          options: [
+            "Pickup at showroom (free)",
+            "Shipping via transport to your province",
+          ],
+        },
+      };
+
+      if (shippingBase) {
+        response.estimated_base_cost = shippingBase;
+        response.note = "This is a base estimate. Actual cost will be confirmed at checkout.";
+      }
+
+      if (estimated_weight_kg) {
+        response.estimated_weight = `${estimated_weight_kg} kg`;
+      }
+
+      response.recommendation =
+        "For accurate shipping cost, please provide your full address when placing the order. We'll confirm the exact amount based on the transport company rates.";
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(response, null, 2),
           },
         ],
       };
