@@ -350,3 +350,80 @@ export const GET_NEW_ARRIVALS = `
   }
   ${PRODUCT_FRAGMENT}
 `;
+
+// ============================================
+// LINES AND CLOTHS QUERIES
+// ============================================
+
+export const GET_LINES = `
+  query GetLines {
+    lines(
+      filters: { active: { eq: true } }
+      pagination: { limit: 100 }
+      sort: "order:ASC"
+    ) {
+      data {
+        id
+        attributes {
+          name
+          slug
+          active
+        }
+      }
+    }
+  }
+`;
+
+export const GET_LINE_BY_NAME = `
+  query GetLineByName($name: String!) {
+    lines(
+      filters: { name: { containsi: $name }, active: { eq: true } }
+      pagination: { limit: 1 }
+    ) {
+      data {
+        id
+        attributes {
+          name
+          slug
+          active
+        }
+      }
+    }
+  }
+`;
+
+export const GET_CLOTHS = `
+  query GetCloths {
+    cloths(
+      filters: { active: { eq: true } }
+      pagination: { limit: 100 }
+    ) {
+      data {
+        id
+        attributes {
+          name
+          slug
+          active
+        }
+      }
+    }
+  }
+`;
+
+export const GET_CLOTH_BY_NAME = `
+  query GetClothByName($name: String!) {
+    cloths(
+      filters: { name: { containsi: $name }, active: { eq: true } }
+      pagination: { limit: 1 }
+    ) {
+      data {
+        id
+        attributes {
+          name
+          slug
+          active
+        }
+      }
+    }
+  }
+`;

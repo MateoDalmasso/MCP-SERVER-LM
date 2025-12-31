@@ -9,6 +9,7 @@ import {
   REMOVE_CART_ITEM,
 } from "../graphql/queries/cart.js";
 import { ProductService } from "./product.service.js";
+import type { StockItem } from "../types/index.js";
 
 // ============================================
 // TYPES
@@ -239,9 +240,9 @@ export const CartService = {
     quantity: number
   ): Promise<{ success: boolean; message: string; itemId?: string; newTotal?: number }> {
     // Verify stock availability
-    const stock = await ProductService.getStock(productId);
+    const { stock } = await ProductService.getStock(productId);
     const stockItem = stock.find(
-      (s) =>
+      (s: StockItem) =>
         s.color_id === colorId.toString() && s.size_id === sizeId.toString()
     );
 
