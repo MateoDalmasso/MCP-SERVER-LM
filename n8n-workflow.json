@@ -1,0 +1,437 @@
+{
+  "name": "Little Manny WhatsApp Bot",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-webhook",
+        "options": {}
+      },
+      "id": "webhook-whatsapp",
+      "name": "WhatsApp Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 300],
+      "webhookId": "whatsapp-webhook-id"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "condition-message-exists",
+              "leftValue": "={{ $json.entry[0].changes[0].value.messages[0].text.body }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "filter-messages",
+      "name": "Filter Messages",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [400, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extract message data from WhatsApp webhook\nconst entry = $input.first().json.entry[0];\nconst change = entry.changes[0].value;\nconst message = change.messages[0];\nconst contact = change.contacts[0];\n\nreturn {\n  phone: message.from,\n  message_id: message.id,\n  timestamp: message.timestamp,\n  message_text: message.text?.body || '',\n  contact_name: contact.profile?.name || 'Unknown',\n  wa_id: contact.wa_id\n};"
+      },
+      "id": "parse-message",
+      "name": "Parse WhatsApp Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [600, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:3001/api/tools/identify_whatsapp_customer",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ phone: $json.phone }) }}",
+        "options": {}
+      },
+      "id": "identify-customer",
+      "name": "Identify Customer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [800, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Prepare context for AI\nconst customerData = $input.first().json;\nconst messageData = $('Parse WhatsApp Message').first().json;\n\nconst systemPrompt = `Eres el asistente virtual de Little Manny, una tienda mayorista de ropa infantil.\n\nREGLAS:\n1. Responde SIEMPRE en español argentino\n2. Sé amigable y profesional\n3. Vendemos SOLO a comerciantes/revendedores\n4. Requiere CUIT para comprar\n5. Verifica stock antes de confirmar disponibilidad\n\nINFORMACIÓN DEL CLIENTE:\n${JSON.stringify(customerData.result, null, 2)}\n\nHERRAMIENTAS DISPONIBLES:\n- search_products: Buscar productos\n- check_stock: Verificar stock\n- get_categories: Ver categorías\n- get_lines: Ver líneas (edades)\n- create_order: Crear pedido\n- check_order_status: Estado de pedido\n- get_prices_config: Ver precios y descuentos\n- get_bank_accounts: Cuentas para transferir\n- send_product_image: Enviar imagen de producto\n\nPara usar una herramienta, responde con:\n[TOOL: nombre_herramienta]\n[PARAMS: {\"param\": \"value\"}]\n\nLuego de recibir el resultado, formula tu respuesta final.`;\n\nreturn {\n  system_prompt: systemPrompt,\n  user_message: messageData.message_text,\n  phone: messageData.phone,\n  customer: customerData.result\n};"
+      },
+      "id": "prepare-ai-context",
+      "name": "Prepare AI Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1000, 300]
+    },
+    {
+      "parameters": {
+        "model": "claude-3-5-sonnet-20241022",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "={{ $json.system_prompt }}"
+            },
+            {
+              "role": "user",
+              "content": "={{ $json.user_message }}"
+            }
+          ]
+        },
+        "options": {
+          "maxTokens": 1024,
+          "temperature": 0.7
+        }
+      },
+      "id": "claude-ai",
+      "name": "Claude AI",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1,
+      "position": [1200, 300],
+      "credentials": {
+        "anthropicApi": {
+          "id": "YOUR_ANTHROPIC_CREDENTIAL_ID",
+          "name": "Anthropic API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Check if AI wants to use a tool\nconst aiResponse = $input.first().json.message?.content || $input.first().json.text || '';\nconst phone = $('Prepare AI Context').first().json.phone;\n\n// Check for tool calls\nconst toolMatch = aiResponse.match(/\\[TOOL:\\s*([\\w_]+)\\]/);\nconst paramsMatch = aiResponse.match(/\\[PARAMS:\\s*(.+?)\\]/s);\n\nif (toolMatch && paramsMatch) {\n  try {\n    const toolName = toolMatch[1];\n    const params = JSON.parse(paramsMatch[1]);\n    \n    // Add phone to params if it's a WhatsApp tool\n    if (toolName.includes('send_') && !params.phone) {\n      params.phone = phone;\n    }\n    \n    return {\n      needs_tool: true,\n      tool_name: toolName,\n      tool_params: params,\n      phone: phone\n    };\n  } catch (e) {\n    // JSON parse error, send response as-is\n  }\n}\n\n// No tool needed, clean response\nlet cleanResponse = aiResponse\n  .replace(/\\[TOOL:[^\\]]+\\]/g, '')\n  .replace(/\\[PARAMS:[^\\]]+\\]/gs, '')\n  .trim();\n\nreturn {\n  needs_tool: false,\n  final_response: cleanResponse,\n  phone: phone\n};"
+      },
+      "id": "parse-ai-response",
+      "name": "Parse AI Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1400, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "needs-tool",
+              "leftValue": "={{ $json.needs_tool }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-tool-needed",
+      "name": "Needs Tool?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1600, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://localhost:3001/api/tools/{{ $json.tool_name }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.tool_params) }}",
+        "options": {}
+      },
+      "id": "execute-tool",
+      "name": "Execute MCP Tool",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1800, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v18.0/{{$env.WHATSAPP_PHONE_NUMBER_ID}}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{$env.WHATSAPP_ACCESS_TOKEN}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  messaging_product: 'whatsapp',\n  to: $json.phone,\n  type: 'text',\n  text: {\n    body: $json.final_response\n  }\n}) }}",
+        "options": {}
+      },
+      "id": "send-whatsapp-response",
+      "name": "Send WhatsApp Response",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2000, 400]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Process tool result and prepare for AI follow-up\nconst toolResult = $input.first().json;\nconst previousContext = $('Prepare AI Context').first().json;\n\nreturn {\n  system_prompt: previousContext.system_prompt,\n  user_message: `El usuario preguntó: \"${previousContext.user_message}\"\n\nResultado de la herramienta:\n${JSON.stringify(toolResult.result, null, 2)}\n\nAhora formula una respuesta amigable para el cliente basándote en esta información.`,\n  phone: previousContext.phone\n};"
+      },
+      "id": "process-tool-result",
+      "name": "Process Tool Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2000, 200]
+    },
+    {
+      "parameters": {
+        "model": "claude-3-5-sonnet-20241022",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "={{ $json.system_prompt }}"
+            },
+            {
+              "role": "user",
+              "content": "={{ $json.user_message }}"
+            }
+          ]
+        },
+        "options": {
+          "maxTokens": 1024,
+          "temperature": 0.7
+        }
+      },
+      "id": "claude-ai-followup",
+      "name": "Claude AI Follow-up",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1,
+      "position": [2200, 200],
+      "credentials": {
+        "anthropicApi": {
+          "id": "YOUR_ANTHROPIC_CREDENTIAL_ID",
+          "name": "Anthropic API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const aiResponse = $input.first().json.message?.content || $input.first().json.text || '';\nconst phone = $('Prepare AI Context').first().json.phone;\n\nreturn {\n  final_response: aiResponse,\n  phone: phone\n};"
+      },
+      "id": "prepare-final-response",
+      "name": "Prepare Final Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2400, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v18.0/{{$env.WHATSAPP_PHONE_NUMBER_ID}}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{$env.WHATSAPP_ACCESS_TOKEN}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  messaging_product: 'whatsapp',\n  to: $json.phone,\n  type: 'text',\n  text: {\n    body: $json.final_response\n  }\n}) }}",
+        "options": {}
+      },
+      "id": "send-whatsapp-final",
+      "name": "Send WhatsApp Final",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2600, 200]
+    }
+  ],
+  "connections": {
+    "WhatsApp Webhook": {
+      "main": [
+        [
+          {
+            "node": "Filter Messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Messages": {
+      "main": [
+        [
+          {
+            "node": "Parse WhatsApp Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse WhatsApp Message": {
+      "main": [
+        [
+          {
+            "node": "Identify Customer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Identify Customer": {
+      "main": [
+        [
+          {
+            "node": "Prepare AI Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare AI Context": {
+      "main": [
+        [
+          {
+            "node": "Claude AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude AI": {
+      "main": [
+        [
+          {
+            "node": "Parse AI Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse AI Response": {
+      "main": [
+        [
+          {
+            "node": "Needs Tool?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs Tool?": {
+      "main": [
+        [
+          {
+            "node": "Execute MCP Tool",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send WhatsApp Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute MCP Tool": {
+      "main": [
+        [
+          {
+            "node": "Process Tool Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Tool Result": {
+      "main": [
+        [
+          {
+            "node": "Claude AI Follow-up",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude AI Follow-up": {
+      "main": [
+        [
+          {
+            "node": "Prepare Final Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Final Response": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp Final",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "name": "WhatsApp",
+      "createdAt": "2025-01-01T00:00:00.000Z",
+      "updatedAt": "2025-01-01T00:00:00.000Z"
+    },
+    {
+      "name": "AI Bot",
+      "createdAt": "2025-01-01T00:00:00.000Z",
+      "updatedAt": "2025-01-01T00:00:00.000Z"
+    }
+  ],
+  "triggerCount": 0,
+  "updatedAt": "2025-01-01T00:00:00.000Z",
+  "versionId": "1"
+}
