@@ -6,6 +6,7 @@ import {
   SEARCH_CUSTOMERS_BY_CUIT,
   SEARCH_CUSTOMERS_BY_EMAIL,
   SEARCH_CUSTOMERS_BY_PHONE,
+  UPDATE_CUSTOMER,
 } from "../graphql/queries/customers.js";
 import type {
   Customer,
@@ -237,6 +238,78 @@ export const CustomerService = {
       found: false,
       method: null,
       customer: null,
+    };
+  },
+
+  /**
+   * Update customer data
+   */
+  async updateCustomer(
+    customerId: string | number,
+    updates: {
+      name?: string;
+      business_name?: string;
+      phone?: string;
+      email?: string;
+      province?: string;
+      location?: string;
+      address?: string;
+      transport?: string;
+      bill_type?: CustomerBillType;
+      condition?: CustomerCondition;
+    }
+  ): Promise<{ success: boolean; message: string }> {
+    // Verify customer exists
+    const existing = await this.getCustomerById(customerId.toString());
+    if (!existing) {
+      return {
+        success: false,
+        message: "Customer not found",
+      };
+    }
+
+    // Build variables for update
+    const variables: Record<string, unknown> = {
+      id: customerId.toString(),
+    };
+
+    if (updates.name !== undefined) variables.name = updates.name;
+    if (updates.business_name !== undefined)
+      variables.businessName = updates.business_name;
+    if (updates.phone !== undefined)
+      variables.phone = parseInt(updates.phone.replace(/\D/g, ""));
+    if (updates.email !== undefined)
+      variables.email = updates.email.toLowerCase();
+    if (updates.province !== undefined) variables.province = updates.province;
+    if (updates.location !== undefined) variables.location = updates.location;
+    if (updates.address !== undefined) variables.address = updates.address;
+    if (updates.transport !== undefined) variables.transport = updates.transport;
+    if (updates.bill_type !== undefined) variables.billType = updates.bill_type;
+    if (updates.condition !== undefined) variables.condition = updates.condition;
+
+    interface UpdateCustomerResponse {
+      updateCustomer?: {
+        data: {
+          id: string;
+        };
+      };
+    }
+
+    const data = await graphqlClient.mutate<UpdateCustomerResponse>(
+      UPDATE_CUSTOMER,
+      variables
+    );
+
+    if (!data.updateCustomer?.data) {
+      return {
+        success: false,
+        message: "Failed to update customer",
+      };
+    }
+
+    return {
+      success: true,
+      message: "Customer updated successfully",
     };
   },
 };

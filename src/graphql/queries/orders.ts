@@ -330,3 +330,40 @@ export const UPDATE_QUANTITY_PRODUCT = `
     }
   }
 `;
+
+export const CANCEL_ORDER = `
+  mutation CancelOrder($id: ID!, $noteCancelled: String) {
+    updateOrder(
+      id: $id
+      data: {
+        deleted: true
+        note_cancelled: $noteCancelled
+      }
+    ) {
+      data {
+        id
+        attributes {
+          uuid
+          deleted
+          note_cancelled
+        }
+      }
+    }
+  }
+`;
+
+export const GET_CUSTOMER_ORDER_HISTORY = `
+  query GetCustomerOrderHistory($customerId: ID!, $pageSize: Int!, $page: Int!) {
+    orders(
+      filters: {
+        users_permissions_user_customer: { customer: { id: { eq: $customerId } } }
+        price: { gt: 0 }
+      }
+      pagination: { pageSize: $pageSize, page: $page }
+      sort: "createdAt:desc"
+    ) {
+      ...orderFragment
+    }
+  }
+  ${ORDER_FRAGMENT}
+`;

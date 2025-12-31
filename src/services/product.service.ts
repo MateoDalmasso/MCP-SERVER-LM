@@ -10,6 +10,11 @@ import {
   GET_PRODUCT_STOCK,
   GET_SIZE_BY_NAME,
   SEARCH_PRODUCTS,
+  GET_PRODUCTS_BY_CATEGORY,
+  GET_PRODUCTS_BY_LINE,
+  GET_PRODUCTS_BY_SEASON,
+  GET_PRODUCTS_ON_SALE,
+  GET_NEW_ARRIVALS,
 } from "../graphql/queries/products.js";
 import type {
   Color,
@@ -462,5 +467,117 @@ export const ProductService = {
       id: size.id,
       name: size.attributes.name,
     };
+  },
+
+  /**
+   * Get products by category
+   */
+  async getProductsByCategory(
+    categoryId: string | number,
+    page: number = 1,
+    pageSize: number = 10
+  ): Promise<Product[]> {
+    const data = await graphqlClient.query<ProductsResponse>(
+      GET_PRODUCTS_BY_CATEGORY,
+      {
+        categoryId: categoryId.toString(),
+        page,
+        pageSize,
+      }
+    );
+    return (
+      (data.products?.data
+        ?.map(extractProductData)
+        .filter(Boolean) as Product[]) || []
+    );
+  },
+
+  /**
+   * Get products by line (age range)
+   */
+  async getProductsByLine(
+    lineId: string | number,
+    page: number = 1,
+    pageSize: number = 10
+  ): Promise<Product[]> {
+    const data = await graphqlClient.query<ProductsResponse>(
+      GET_PRODUCTS_BY_LINE,
+      {
+        lineId: lineId.toString(),
+        page,
+        pageSize,
+      }
+    );
+    return (
+      (data.products?.data
+        ?.map(extractProductData)
+        .filter(Boolean) as Product[]) || []
+    );
+  },
+
+  /**
+   * Get products by season
+   */
+  async getProductsBySeason(
+    seasonId: string | number,
+    page: number = 1,
+    pageSize: number = 10
+  ): Promise<Product[]> {
+    const data = await graphqlClient.query<ProductsResponse>(
+      GET_PRODUCTS_BY_SEASON,
+      {
+        seasonId: seasonId.toString(),
+        page,
+        pageSize,
+      }
+    );
+    return (
+      (data.products?.data
+        ?.map(extractProductData)
+        .filter(Boolean) as Product[]) || []
+    );
+  },
+
+  /**
+   * Get products currently on sale
+   */
+  async getProductsOnSale(
+    page: number = 1,
+    pageSize: number = 10
+  ): Promise<Product[]> {
+    const data = await graphqlClient.query<ProductsResponse>(
+      GET_PRODUCTS_ON_SALE,
+      {
+        currentDate: new Date().toISOString(),
+        page,
+        pageSize,
+      }
+    );
+    return (
+      (data.products?.data
+        ?.map(extractProductData)
+        .filter(Boolean) as Product[]) || []
+    );
+  },
+
+  /**
+   * Get newest products (new arrivals)
+   */
+  async getNewArrivals(
+    page: number = 1,
+    pageSize: number = 10
+  ): Promise<Product[]> {
+    const data = await graphqlClient.query<ProductsResponse>(
+      GET_NEW_ARRIVALS,
+      {
+        page,
+        pageSize,
+      }
+    );
+    return (
+      (data.products?.data
+        ?.map(extractProductData)
+        .filter(Boolean) as Product[]) || []
+    );
   },
 };
